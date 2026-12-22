@@ -2,15 +2,21 @@
 name = "nullscript"
 version = "2.1.0"
 edition = "2021"
+rust-version = "1.82"
 description = "NullScript: TypeScript with attitude - a fun parody language that compiles to identical TypeScript/JavaScript"
 authors = ["NullScript Language Team"]
 license = "MIT"
 repository = "https://github.com/nullscript-lang/nullscript"
 homepage = "https://nullscript.js.org"
 
+[lib]
+name = "nullscript"
+path = "src/lib.rs"
+
 [[bin]]
 name = "nsc"
 path = "src/main.rs"
+required-features = ["cli"]
 
 [profile.release]
 opt-level = 3
@@ -19,18 +25,19 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+[features]
+default = ["cli"]
+cli = ["dep:anyhow", "dep:clap", "dep:colored", "dep:libc", "dep:notify", "dep:thiserror", "dep:walkdir"]
+
 [dependencies]
-clap = { version = "4.4", features = ["derive"] }
+anyhow = { version = "1.0", optional = true }
+clap = { version = "4.4", features = ["derive"], optional = true }
+colored = { version = "2.1", optional = true }
+notify = { version = "6.1", optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-regex = "1.10"
-walkdir = "2.4"
-anyhow = "1.0"
-thiserror = "1.0"
-colored = "2.1"
-tokio = { version = "1.0", features = ["rt-multi-thread", "macros", "fs", "time"] }
-notify = "6.1"
-crossbeam-channel = "0.5"
-uuid = { version = "1.0", features = ["v4"] }
-chrono = "0.4"
-num_cpus = "1.16"
+thiserror = { version = "1.0", optional = true }
+walkdir = { version = "2.4", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2", optional = true }
