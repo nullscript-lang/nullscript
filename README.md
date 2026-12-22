@@ -22,11 +22,19 @@ Each keyword contains the JavaScript word it replaces, or its beginning: `consta
 
 ## Install
 
+macOS and Linux:
+
 ```bash
-npm install -g nullscript
+curl -fsSL https://nullscript.js.org/install.sh | sh
 ```
 
-You need Node.js 18 or higher. macOS, Linux, and Windows are supported.
+Windows, in PowerShell:
+
+```powershell
+irm https://nullscript.js.org/install.ps1 | iex
+```
+
+This installs `nsc` and a fast runtime for your programs. You do not need Node.js. [Other ways to install](https://nullscript.js.org/guide/installation), including npm and single files to download.
 
 ## Use
 
@@ -34,6 +42,8 @@ You need Node.js 18 or higher. macOS, Linux, and Windows are supported.
 nsc init my-app       # Create a project
 nsc run src/main.ns   # Run a file
 nsc check src/        # Find mistakes
+nsc test              # Run the tests
+nsc add chalk         # Add an npm package
 nsc build src/        # Compile to dist/
 nsc dev src/          # Rebuild on every change
 nsc convert app.js    # Turn JavaScript into NullScript
@@ -64,10 +74,10 @@ The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=null
 | Check the same code as JavaScript with ESLint's recommended rules | 8.2 s |
 | Check and compile all of them | 0.28 s |
 | Check one small file | 3 ms |
+| Run a small program with `nsc run` | 15 ms |
+| Run the same program as JavaScript with Node.js | 75 ms |
 
-Measured on an 8-core Apple silicon Mac with published npm packages converted to NullScript. Installing through npm adds the start-up time of Node.js, about 70 ms, to every command. `cargo install --git https://github.com/nullscript-lang/nullscript` avoids it.
-
-Your program runs at the speed of JavaScript, because that is what it becomes.
+Measured on an 8-core Apple silicon Mac with published npm packages converted to NullScript. `nsc run` starts faster because it uses [Bun](https://bun.com). After the start, your program runs at the speed of JavaScript, because that is what it becomes.
 
 ## Contribute
 

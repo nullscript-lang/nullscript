@@ -1,3 +1,4 @@
+use super::runtime::RuntimeChoice;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
@@ -14,6 +15,7 @@ use std::path::PathBuf;
   nsc build                         # Build using nsconfig.json
   nsc check src/                    # Find mistakes without writing files
   nsc run hello.ns                  # Run a NullScript file directly
+  nsc test                          # Run the tests in tests/
   nsc convert app.js                # Convert JavaScript to NullScript
   nsc upgrade src/                  # Update NullScript 2 files to the current keywords
 
@@ -32,6 +34,12 @@ use std::path::PathBuf;
   nsc analyze-clean                 # Remove all analysis reports
   nsc analytics .                   # Show project analytics
   nsc info src/ --detailed          # Show detailed file information
+
+📥 PACKAGES & INSTALLATION:
+  nsc add chalk                     # Add a package
+  nsc setup                         # Install nsc and a fast runtime
+  nsc self update                   # Install the newest version
+  nsc self uninstall                # Remove NullScript
 
 🎛️ UTILITIES:
   nsc keywords                      # Show all available keywords
@@ -55,6 +63,8 @@ pub enum Commands {
     Check(CheckArgs),
     #[command(about = "Run a NullScript file")]
     Run(RunArgs),
+    #[command(about = "Run the tests of a project")]
+    Test(TestArgs),
     #[command(about = "Show keywords and their JavaScript equivalents")]
     Keywords(KeywordsArgs),
     #[command(about = "Show system information")]
@@ -81,6 +91,54 @@ pub enum Commands {
     Upgrade(UpgradeArgs),
     #[command(about = "Show project statistics")]
     Analytics(AnalyticsArgs),
+    #[command(about = "Add packages to the project")]
+    Add(PackageArgs),
+    #[command(about = "Remove packages from the project")]
+    Remove(PackageArgs),
+    #[command(about = "Install the packages listed in package.json")]
+    Install,
+    #[command(about = "Install NullScript and a fast runtime for your user account")]
+    Setup(SetupArgs),
+    #[command(name = "self", about = "Update or remove NullScript itself")]
+    Manage(ManageArgs),
+}
+
+#[derive(Args)]
+pub struct TestArgs {
+    #[arg(help = "Directory with .test.ns files", default_value = "tests")]
+    pub path: PathBuf,
+
+    #[arg(long = "runtime", value_enum, help = "What runs the tests")]
+    pub runtime: Option<RuntimeChoice>,
+}
+
+#[derive(Args)]
+pub struct PackageArgs {
+    #[arg(required = true, help = "Package names, such as chalk or chalk@5")]
+    pub names: Vec<String>,
+}
+
+#[derive(Args)]
+pub struct SetupArgs {
+    #[arg(long = "no-runtime", help = "Do not install Bun")]
+    pub no_runtime: bool,
+
+    #[arg(long = "no-path", help = "Do not change your PATH")]
+    pub no_path: bool,
+}
+
+#[derive(Args)]
+pub struct ManageArgs {
+    #[command(subcommand)]
+    pub command: SelfCommand,
+}
+
+#[derive(Subcommand)]
+pub enum SelfCommand {
+    #[command(about = "Install the newest version")]
+    Update,
+    #[command(about = "Remove NullScript and its runtime")]
+    Uninstall,
 }
 
 #[derive(Args)]
@@ -117,6 +175,13 @@ pub struct CheckArgs {
 
 #[derive(Args)]
 pub struct RunArgs {
+    #[arg(
+        long = "runtime",
+        value_enum,
+        help = "What runs the program (defaults to Bun when it is installed, otherwise Node.js)"
+    )]
+    pub runtime: Option<RuntimeChoice>,
+
     #[arg(help = "NullScript file to run")]
     pub file: PathBuf,
 

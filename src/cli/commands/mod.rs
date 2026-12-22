@@ -11,8 +11,11 @@ pub mod dev;
 pub mod info;
 pub mod init;
 pub mod keywords;
+pub mod packages;
 pub mod run;
+pub mod setup;
 pub mod system;
+pub mod test;
 pub mod upgrade;
 
 use crate::config::loader::NullScriptConfig;
