@@ -1,7 +1,11 @@
-use serde_json::{json, Value};
+use serde_json::Value;
+use std::env;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
+use std::process::Command;
+
+const RELEASES: &str = "https://github.com/nullscript-lang/nullscript/releases/download";
 
 const PLATFORMS: [&str; 5] = [
     "darwin-arm64",
@@ -46,56 +50,115 @@ child.on("exit", (code, signal) => {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let binaries = root.join("binaries");
+    let version = env!("CARGO_PKG_VERSION");
+    let manifest: Value = serde_json::from_str(&fs::read_to_string(root.join("package.json"))?)?;
+    if manifest["version"] != version {
+        return Err("The versions in package.json and Cargo.toml differ".into());
+    }
     let output = root.join("target/npm");
     if output.exists() {
         fs::remove_dir_all(&output)?;
     }
-    for platform in PLATFORMS {
-        let program = if platform.starts_with("win32") {
-            "nsc.exe"
-        } else {
-            "nsc"
-        };
-        let source = binaries.join(platform).join(program);
-        if !source.is_file() {
-            return Err(format!("{} is missing", source.display()).into());
-        }
-        let folder = output.join("binaries").join(platform);
-        fs::create_dir_all(&folder)?;
-        let target = folder.join(program);
-        fs::copy(&source, &target)?;
-        make_executable(&target)?;
+    let binaries = output.join("binaries");
+    fs::create_dir_all(&binaries)?;
+    if env::args().any(|argument| argument == "--local") {
+        copy_binaries(&root.join("binaries"), &binaries)?;
+    } else {
+        download_binaries(version, &output, &binaries)?;
     }
+    for platform in PLATFORMS {
+        let binary = binaries.join(platform).join(program(platform));
+        if !binary.is_file() {
+            return Err(format!("The program for {platform} is missing").into());
+        }
+        make_executable(&binary)?;
+    }
+    check_version(&binaries, version)?;
     for command in ["nsc", "nullscript"] {
         let file = output.join(format!("{command}.js"));
         fs::write(&file, LAUNCHER.replace("COMMAND", command))?;
         make_executable(&file)?;
     }
-    for file in ["README.md", "LICENSE"] {
-        fs::copy(root.join(file), output.join(file))?;
-    }
-    let manifest = fs::read_to_string(root.join("package.json"))?;
-    fs::write(output.join("package.json"), published(&manifest)?)?;
-    println!("{}", output.display());
+    println!(
+        "NullScript {version} is ready for {} systems",
+        PLATFORMS.len()
+    );
     Ok(())
 }
 
-fn published(manifest: &str) -> Result<String, Box<dyn Error>> {
-    let mut manifest: Value = serde_json::from_str(manifest)?;
-    let fields = manifest
-        .as_object_mut()
-        .ok_or("package.json is not an object")?;
-    if fields.get("version") != Some(&json!(env!("CARGO_PKG_VERSION"))) {
-        return Err("The versions in package.json and Cargo.toml differ".into());
+fn program(platform: &str) -> &'static str {
+    if platform.starts_with("win32") {
+        "nsc.exe"
+    } else {
+        "nsc"
     }
-    fields.remove("private");
-    fields.remove("scripts");
-    fields.insert(
-        "bin".into(),
-        json!({ "nsc": "nsc.js", "nullscript": "nullscript.js" }),
-    );
-    Ok(serde_json::to_string_pretty(&manifest)? + "\n")
+}
+
+fn copy_binaries(source: &Path, target: &Path) -> Result<(), Box<dyn Error>> {
+    for platform in PLATFORMS {
+        let folder = target.join(platform);
+        fs::create_dir_all(&folder)?;
+        let name = program(platform);
+        let binary = source.join(platform).join(name);
+        fs::copy(&binary, folder.join(name))
+            .map_err(|error| format!("Cannot copy {}: {error}", binary.display()))?;
+    }
+    Ok(())
+}
+
+fn download_binaries(version: &str, output: &Path, target: &Path) -> Result<(), Box<dyn Error>> {
+    let url = format!("{RELEASES}/v{version}/nullscript-binaries.tar.gz");
+    let archive = output.join("binaries.tar.gz");
+    println!("Downloading {url}");
+    let downloaded = Command::new("curl")
+        .args(["--fail", "--location", "--silent", "--show-error"])
+        .args(["--proto", "=https", "--output"])
+        .arg(&archive)
+        .arg(&url)
+        .status()?;
+    if !downloaded.success() || !archive.is_file() {
+        return Err(format!(
+            "The GitHub release v{version} has no programs yet. Merge to main and wait for the Release workflow, then try again."
+        )
+        .into());
+    }
+    let unpacked = Command::new("tar")
+        .arg("-xzf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(target)
+        .status()?;
+    if !unpacked.success() {
+        return Err("The download could not be unpacked".into());
+    }
+    fs::remove_file(&archive)?;
+    Ok(())
+}
+
+fn check_version(binaries: &Path, version: &str) -> Result<(), Box<dyn Error>> {
+    let system = match env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    };
+    let processor = match env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    let platform = format!("{system}-{processor}");
+    if !PLATFORMS.contains(&platform.as_str()) {
+        return Ok(());
+    }
+    let output = Command::new(binaries.join(&platform).join(program(&platform)))
+        .arg("--version")
+        .output()?;
+    let found = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if found == format!("nsc v{version}") {
+        Ok(())
+    } else {
+        Err(format!("Expected version {version}, but the program says '{found}'").into())
+    }
 }
 
 #[cfg(unix)]

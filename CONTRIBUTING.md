@@ -228,5 +228,5 @@ Thank you for contributing to NullScript! 🎭
 ## Releasing
 
 1. Change the version in `Cargo.toml` and `package.json`, and add a dated entry such as `## [1.2.3] - 2027-01-31` to `CHANGELOG.md`.
-2. Merge to `main`. When the tests pass, the Release workflow builds the package, then creates the tag and the GitHub release.
-3. Then download the `npm-package` file from the workflow run and publish it with `npm publish`.
+2. Merge to `main`. When the tests pass, the Release workflow builds the programs for every system, then creates the tag and the GitHub release.
+3. Run `npm publish`. It downloads those programs from the release and publishes the complete package.

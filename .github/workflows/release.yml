@@ -101,8 +101,8 @@ jobs:
           pattern: "*64"
           path: binaries
       - run: rustup toolchain install stable --profile minimal
-      - run: cargo run --locked --example npm_package
-      - run: npm pack ./target/npm
+      - run: cargo run --locked --example npm_package -- --local
+      - run: npm pack
       - name: Install the package and use it
         run: |
           npm install --global ./nullscript-*.tgz
@@ -112,10 +112,11 @@ jobs:
           nsc check --strict
           nsc test
           test "$(nsc run src/main.ns)" = "Hello, NullScript!"
+      - run: tar -czf nullscript-binaries.tar.gz -C target/npm/binaries .
       - uses: actions/upload-artifact@v7
         with:
-          name: npm-package
-          path: nullscript-*.tgz
+          name: programs
+          path: nullscript-binaries.tar.gz
           if-no-files-found: error
 
   release:
@@ -132,6 +133,9 @@ jobs:
         with:
           ref: ${{ env.TARGET_SHA }}
           fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: programs
       - name: Prepare release notes
         shell: bash
         run: |
@@ -174,4 +178,5 @@ jobs:
         run: |
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
             --target "$TARGET_SHA" --verify-tag --title "$TAG" \
-            --notes-file release-notes.md
+            --notes-file release-notes.md \
+            nullscript-binaries.tar.gz
