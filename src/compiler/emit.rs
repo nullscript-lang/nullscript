@@ -44,10 +44,11 @@ pub struct Emitted {
 pub fn apply<'a>(
     source: &'a str,
     tokens: &[Token],
+    tracks_positions: bool,
     mut edit: impl FnMut(usize) -> Edit<'a>,
 ) -> Emitted {
     let mut code = String::with_capacity(source.len() + source.len() / 16);
-    let mut segments = Vec::with_capacity(tokens.len());
+    let mut segments = Vec::with_capacity(if tracks_positions { tokens.len() } else { 0 });
     let mut statements = Vec::new();
     let mut copied = 0;
     let mut trims_gap = false;
@@ -60,8 +61,10 @@ pub fn apply<'a>(
         } else {
             source_gap
         };
-        original.advance(source_gap);
-        generated.advance(gap);
+        if tracks_positions {
+            original.advance(source_gap);
+            generated.advance(gap);
+        }
         code.push_str(gap);
         copied = token.end;
         let source_text = &source[token.start..token.end];
@@ -73,22 +76,26 @@ pub fn apply<'a>(
             Edit::Drop => None,
         };
         if let Some(text) = text {
-            if accepts_statement_before(source, tokens, index) {
+            if tracks_positions && accepts_statement_before(source, tokens, index) {
                 statements.push(Statement {
                     line: original.line + 1,
                     offset: code.len(),
                 });
             }
-            segments.push(Segment {
-                generated_line: generated.line,
-                generated_column: generated.column,
-                source_line: original.line,
-                source_column: original.column,
-            });
-            generated.advance(&text);
+            if tracks_positions {
+                segments.push(Segment {
+                    generated_line: generated.line,
+                    generated_column: generated.column,
+                    source_line: original.line,
+                    source_column: original.column,
+                });
+                generated.advance(&text);
+            }
             code.push_str(&text);
         }
-        original.advance(source_text);
+        if tracks_positions {
+            original.advance(source_text);
+        }
     }
     code.push_str(&source[copied..]);
     Emitted {
@@ -127,6 +134,7 @@ fn accepts_statement_before(source: &str, tokens: &[Token], index: usize) -> boo
 
 pub struct JavaScriptEmitter<'a> {
     pub dialect: Dialect,
+    pub tracks_positions: bool,
     pub source: &'a str,
     pub tokens: &'a [Token],
     pub rewrite_specifier: &'a dyn Fn(&str) -> Option<String>,
@@ -141,7 +149,9 @@ fn is_member_prefix(role: Role) -> bool {
 
 impl<'a> JavaScriptEmitter<'a> {
     pub fn emit(&self) -> Emitted {
-        apply(self.source, self.tokens, |index| self.edit(index))
+        apply(self.source, self.tokens, self.tracks_positions, |index| {
+            self.edit(index)
+        })
     }
 
     fn text(&self, index: usize) -> &'a str {

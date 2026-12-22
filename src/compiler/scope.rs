@@ -1,8 +1,8 @@
 use super::diagnostic::Problem;
 use super::reader::Dialect;
 use super::token::{Group, Role, Token, TokenKind, NO_TOKEN};
+use crate::language::hashing::WordMap;
 use crate::language::keywords::Vocabulary;
-use std::collections::HashMap;
 
 struct FunctionRange {
     start: usize,
@@ -13,7 +13,7 @@ struct FunctionRange {
 pub struct Scopes<'a> {
     source: &'a str,
     dialect: Dialect,
-    shadows: HashMap<&'a str, Vec<(usize, usize)>>,
+    shadows: WordMap<&'a str, Vec<(usize, usize)>>,
     functions: Vec<FunctionRange>,
     problems: Vec<Problem>,
     has_module_syntax: bool,
@@ -37,7 +37,7 @@ pub fn resolve(source: &str, tokens: &mut [Token], dialect: Dialect) -> Resoluti
     let mut scopes = Scopes {
         source,
         dialect,
-        shadows: HashMap::new(),
+        shadows: WordMap::default(),
         functions: Vec::new(),
         problems: Vec::new(),
         has_module_syntax: false,
@@ -62,10 +62,13 @@ impl<'a> Scopes<'a> {
         &self.source[token.start..token.end]
     }
 
+    #[inline]
     fn is(&self, tokens: &[Token], index: usize, text: &str) -> bool {
-        tokens
-            .get(index)
-            .is_some_and(|token| token.kind == TokenKind::Punctuator && self.text(token) == text)
+        tokens.get(index).is_some_and(|token| {
+            token.kind == TokenKind::Punctuator
+                && token.end - token.start == text.len()
+                && self.source.as_bytes()[token.start..token.end] == *text.as_bytes()
+        })
     }
 
     fn after(tokens: &[Token], index: usize) -> usize {
@@ -677,6 +680,9 @@ impl<'a> Scopes<'a> {
 
     fn check_javascript_keywords(&mut self, tokens: &[Token]) {
         for (index, token) in tokens.iter().enumerate() {
+            if matches!(token.role, Role::Plain | Role::Reference | Role::Property) {
+                continue;
+            }
             let word = self.text(token);
             let canonical = match token.role {
                 Role::Keyword("default")

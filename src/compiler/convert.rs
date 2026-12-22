@@ -18,13 +18,13 @@ pub fn convert(source: &str) -> Result<String, Vec<Diagnostic>> {
         source,
         tokens: &tokens,
     };
-    let converted = apply(source, &tokens, |index| writer.edit(index)).code;
+    let converted = apply(source, &tokens, false, |index| writer.edit(index)).code;
     verify(source, &tokens, &converted)?;
     Ok(converted)
 }
 
 fn verify(source: &str, tokens: &[Token], converted: &str) -> Result<(), Vec<Diagnostic>> {
-    let compiled = super::compile_with(converted, &|_| None)?;
+    let compiled = super::compile_code(converted)?;
     let (actual, _) = read(&compiled.code, Dialect::JavaScript);
     let mismatch = tokens
         .iter()

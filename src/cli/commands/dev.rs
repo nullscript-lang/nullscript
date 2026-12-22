@@ -3,7 +3,7 @@ use crate::cli::args::DevArgs;
 use crate::cli::node::spawn;
 use crate::cli::Outcome;
 use crate::errors::NullScriptError;
-use crate::project::{compile_files, find_sources, is_nullscript, output_path, write_output};
+use crate::project::{compile_files, find_sources, is_nullscript, output_path, write_outputs};
 use colored::Colorize;
 use notify::{Event, RecursiveMode, Watcher};
 use std::collections::BTreeSet;
@@ -102,7 +102,7 @@ impl Session {
     fn build(&self, source: &Path) -> bool {
         let sources = [source.to_path_buf()];
         let result = compile_files(&sources, &self.root, &self.out_dir, false)
-            .and_then(|outputs| outputs.iter().try_for_each(write_output));
+            .and_then(|outputs| write_outputs(&outputs));
         let relative = source.strip_prefix(&self.root).unwrap_or(source);
         match result {
             Ok(()) => {
