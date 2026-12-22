@@ -44,9 +44,18 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: binaries
-      - run: find binaries -type f -exec chmod 755 {} +
-      - run: node npm/verify.js
-      - run: npm pack
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo run --locked --example npm_package
+      - run: npm pack ./target/npm
+      - name: Install the package and use it
+        run: |
+          npm install --global ./nullscript-*.tgz
+          cd "$(mktemp -d)"
+          nsc init app
+          cd app
+          nsc check --strict
+          nsc test
+          test "$(nsc run src/main.ns)" = "Hello, NullScript!"
       - uses: actions/upload-artifact@v7
         with:
           name: npm-package

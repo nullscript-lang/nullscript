@@ -1,20 +1,16 @@
 {
   "name": "nullscript",
   "version": "3.0.0",
+  "private": true,
   "description": "JavaScript's closest cousin: a parody language with a fast, real compiler",
-  "bin": {
-    "nsc": "npm/nsc.js",
-    "nullscript": "npm/nullscript.js"
-  },
   "scripts": {
-    "start": "node npm/nsc.js",
-    "build": "cargo build --release --locked && node npm/stage.js",
+    "build": "cargo build --release --locked",
     "build:wasm": "cargo rustc --lib --profile wasm --locked --no-default-features --target wasm32-unknown-unknown --crate-type cdylib",
     "test": "cargo test --locked",
     "lint": "cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings",
-    "prepublishOnly": "node npm/verify.js",
     "version:check": "chmod +x ./scripts/version.sh && ./scripts/version.sh",
-    "version:update": "chmod +x ./scripts/npm-version.sh && ./scripts/npm-version.sh"
+    "version:update": "chmod +x ./scripts/npm-version.sh && ./scripts/npm-version.sh",
+    "package": "cargo run --locked --example npm_package"
   },
   "keywords": [
     "javascript",
@@ -25,13 +21,6 @@
   ],
   "author": "NullScript Language Team",
   "license": "MIT",
-  "files": [
-    "binaries",
-    "npm/launch.js",
-    "npm/nsc.js",
-    "npm/nullscript.js",
-    "npm/platforms.js"
-  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/nullscript-lang/nullscript.git"

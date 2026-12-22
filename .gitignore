@@ -5,7 +5,10 @@
 # Staged npm binaries
 /binaries/
 
-# Examples and test files
+# JavaScript stays local
+*.js
+*.cjs
+*.mjs
 dist/
 scripts/
 

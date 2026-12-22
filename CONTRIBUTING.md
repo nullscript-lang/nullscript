@@ -93,7 +93,7 @@ When requesting features, please include:
 | `src/project` | Finds files and builds projects |
 | `src/cli/runtime.rs` | Runs programs with Bun or Node.js |
 | `src/cli/commands` | One file per `nsc` command |
-| `npm` | The Node.js launcher that starts the right binary |
+| `examples/npm_package.rs` | Builds the npm package, including the small launcher that npm needs |
 
 ### Commit Messages
 
@@ -135,8 +135,11 @@ npm test
 ### Adding Tests
 
 - **Language changes**: add a case to `compiles!` or `rejects!` in `src/compiler/tests.rs`
+- **Validation changes**: add a case to `src/validation/tests.rs`
 - **Command changes**: add a test to `tests/cli.rs`
 - **Sample programs**: add a `.ns` file to `tests/`; every sample must compile to valid JavaScript
+
+JavaScript files are ignored by Git. `examples/npm_package.rs` writes the ones that npm needs.
 
 ### Changing Keywords
 
