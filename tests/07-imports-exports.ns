@@ -9,7 +9,7 @@ use * as utils from "./utils.js";
 
 // Default imports
 use default as React from "react";
-use default as axios from "axios";
+use axios from "axios";
 
 // Named imports with aliases
 use { Component as ReactComponent } from "react";
@@ -25,7 +25,7 @@ use {
 
 // Export statements
 share { add, subtract, multiply, divide };
-share default run add(a, b) {
+share default run sum(a, b) {
     return a + b;
 };
 
@@ -42,19 +42,8 @@ share { greet as sayHello };
 share { PI as PI_CONSTANT };
 
 // Re-export
-share { add, subtract } from "./math.js";
+share { power, root as squareRoot } from "./math.js";
 share * from "./utils.js";
-
-// Export lists
-share {
-    add,
-    subtract,
-    multiply,
-    divide,
-    greet,
-    PI,
-    VERSION
-};
 
 // Dynamic imports
 run later loadModule() {

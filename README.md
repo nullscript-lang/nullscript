@@ -39,7 +39,8 @@
 - 🔧 **Pure JavaScript output** - no type annotations, just clean JS
 - 📁 **`.ns` file extension** for that special feeling
 - ⚡ **Zero runtime overhead** - compiles directly to JavaScript
-- 🛠️ **CLI tooling** with build and run commands
+- 🛡️ **Safe translation** - strings, comments, regular expressions, and property names are never changed
+- 🛠️ **CLI tooling** with build, run, watch, debug, and convert commands
 
 ## 🚀 Quick Start
 
@@ -49,11 +50,13 @@
 npm install -g nullscript
 ```
 
+Prebuilt binaries are included for macOS and Linux (x64 and arm64) and Windows (x64).
+
 ### Your First NullScript Program
 
 Create `hello.ns`:
 
-```javascript
+```nullscript
 run greet(name) {
   return `Hello, ${name}! Welcome to NullScript! 🎭`;
 }
@@ -88,13 +91,19 @@ nsc build src/ --outDir dist
 # Run NullScript directly
 nsc run hello.ns
 
+# Rebuild on every change
+nsc dev src/
+
+# Convert existing JavaScript
+nsc convert app.js
+
 # Show all keywords
 nsc keywords
 ```
 
 ## 💻 Quick Example
 
-```javascript
+```nullscript
 use { readFileSync } from 'fs';
 
 model Greeter {

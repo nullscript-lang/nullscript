@@ -1,7 +1,7 @@
+use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
-use anyhow::{Result, anyhow, Context};
 
 /// Strict schema definition for nsconfig.json
 /// Any deviation from this schema will result in compilation error
@@ -71,8 +71,8 @@ impl NullScriptConfigSchema {
     /// 4. Field types don't match
     pub fn validate_json(json_content: &str) -> Result<Self> {
         // First, parse as generic JSON to check for extra fields
-        let json_value: Value = serde_json::from_str(json_content)
-            .context("Invalid JSON format in nsconfig.json")?;
+        let json_value: Value =
+            serde_json::from_str(json_content).context("Invalid JSON format in nsconfig.json")?;
 
         // Validate that only expected fields are present
         Self::validate_no_extra_fields(&json_value)?;
@@ -90,8 +90,10 @@ impl NullScriptConfigSchema {
     /// Validates that no extra fields are present beyond the schema
     fn validate_no_extra_fields(value: &Value) -> Result<()> {
         if let Value::Object(obj) = value {
-            let allowed_root_fields: HashSet<&str> =
-                ["compilerOptions", "include", "exclude"].iter().cloned().collect();
+            let allowed_root_fields: HashSet<&str> = ["compilerOptions", "include", "exclude"]
+                .iter()
+                .cloned()
+                .collect();
 
             for key in obj.keys() {
                 if !allowed_root_fields.contains(key.as_str()) {
@@ -185,8 +187,7 @@ impl NullScriptConfigSchema {
 
     /// Creates a properly formatted JSON string for nsconfig.json
     pub fn to_pretty_json(&self) -> Result<String> {
-        serde_json::to_string_pretty(self)
-            .context("Failed to serialize config to JSON")
+        serde_json::to_string_pretty(self).context("Failed to serialize config to JSON")
     }
 }
 
@@ -231,7 +232,10 @@ mod tests {
 
         let result = NullScriptConfigSchema::validate_json(json);
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("Unknown field 'extraField'"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("Unknown field 'extraField'"));
     }
 
     #[test]
@@ -251,7 +255,10 @@ mod tests {
 
         let result = NullScriptConfigSchema::validate_json(json);
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("defaultFormat must be one of"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("defaultFormat must be one of"));
     }
 
     #[test]
