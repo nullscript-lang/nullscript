@@ -10,6 +10,7 @@ use oxc_allocator::Allocator;
 use oxc_parser::{ParseOptions, Parser};
 use oxc_semantic::SemanticBuilder;
 use oxc_span::SourceType;
+use std::cell::RefCell;
 pub use suggest::closest;
 
 #[derive(Debug, Clone)]
@@ -44,13 +45,23 @@ pub struct Analysis {
 }
 
 pub fn analyze(code: &str, is_module: bool) -> Analysis {
-    let allocator = Allocator::default();
+    thread_local! {
+        static MEMORY: RefCell<Allocator> = RefCell::new(Allocator::default());
+    }
+    MEMORY.with_borrow_mut(|allocator| {
+        let analysis = analyze_in(allocator, code, is_module);
+        allocator.reset();
+        analysis
+    })
+}
+
+fn analyze_in(allocator: &Allocator, code: &str, is_module: bool) -> Analysis {
     let kind = if is_module {
         SourceType::mjs()
     } else {
         SourceType::cjs()
     };
-    let parsed = Parser::new(&allocator, code, kind.with_jsx(true))
+    let parsed = Parser::new(allocator, code, kind.with_jsx(true))
         .with_options(ParseOptions {
             parse_regular_expression: true,
             ..ParseOptions::default()

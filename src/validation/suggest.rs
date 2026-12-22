@@ -5,40 +5,69 @@ pub fn closest<'a>(word: &str, candidates: impl Iterator<Item = &'a str>) -> Opt
         6..=9 => 2,
         _ => 3,
     };
+    let wanted: Vec<char> = word.chars().collect();
+    let mut comparison = Comparison::default();
     candidates
-        .filter(|candidate| *candidate != word)
-        .filter(|candidate| candidate.len().abs_diff(word.len()) <= limit)
-        .map(|candidate| (distance(word, candidate), candidate))
-        .filter(|(distance, _)| *distance <= limit)
+        .filter(|candidate| candidate.len().abs_diff(word.len()) <= limit && *candidate != word)
+        .filter_map(|candidate| {
+            comparison
+                .distance(&wanted, candidate, limit)
+                .map(|distance| (distance, candidate))
+        })
         .min()
         .map(|(_, candidate)| candidate)
 }
 
-fn distance(left: &str, right: &str) -> usize {
-    if left.eq_ignore_ascii_case(right) {
-        return 0;
-    }
-    let left: Vec<char> = left.chars().collect();
-    let right: Vec<char> = right.chars().collect();
-    let mut before_previous = vec![0; right.len() + 1];
-    let mut previous: Vec<usize> = (0..=right.len()).collect();
-    for (row, first) in left.iter().enumerate() {
-        let mut current = vec![row + 1];
-        for (column, second) in right.iter().enumerate() {
-            let replaced = previous[column] + usize::from(first != second);
-            let mut best = replaced
-                .min(previous[column + 1] + 1)
-                .min(current[column] + 1);
-            let is_swap =
-                row > 0 && column > 0 && *first == right[column - 1] && left[row - 1] == *second;
-            if is_swap {
-                best = best.min(before_previous[column - 1] + 1);
-            }
-            current.push(best);
+#[derive(Default)]
+struct Comparison {
+    candidate: Vec<char>,
+    before_previous: Vec<usize>,
+    previous: Vec<usize>,
+    current: Vec<usize>,
+}
+
+impl Comparison {
+    fn distance(&mut self, wanted: &[char], candidate: &str, limit: usize) -> Option<usize> {
+        self.candidate.clear();
+        self.candidate.extend(candidate.chars());
+        let is_other_case = wanted.len() == self.candidate.len()
+            && wanted
+                .iter()
+                .zip(&self.candidate)
+                .all(|(first, second)| first.eq_ignore_ascii_case(second));
+        if is_other_case {
+            return Some(0);
         }
-        before_previous = std::mem::replace(&mut previous, current);
+        let width = self.candidate.len();
+        self.before_previous.clear();
+        self.before_previous.resize(width + 1, 0);
+        self.previous.clear();
+        self.previous.extend(0..=width);
+        for (row, first) in wanted.iter().enumerate() {
+            self.current.clear();
+            self.current.push(row + 1);
+            for (column, second) in self.candidate.iter().enumerate() {
+                let replaced = self.previous[column] + usize::from(first != second);
+                let mut best = replaced
+                    .min(self.previous[column + 1] + 1)
+                    .min(self.current[column] + 1);
+                let is_swap = row > 0
+                    && column > 0
+                    && *first == self.candidate[column - 1]
+                    && wanted[row - 1] == *second;
+                if is_swap {
+                    best = best.min(self.before_previous[column - 1] + 1);
+                }
+                self.current.push(best);
+            }
+            if self.current.iter().min()? > &limit {
+                return None;
+            }
+            std::mem::swap(&mut self.before_previous, &mut self.previous);
+            std::mem::swap(&mut self.previous, &mut self.current);
+        }
+        Some(self.previous[width]).filter(|distance| *distance <= limit)
     }
-    previous[right.len()]
 }
 
 #[cfg(test)]

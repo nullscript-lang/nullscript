@@ -25,6 +25,10 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+
 [features]
 default = ["cli"]
 cli = ["dep:anyhow", "dep:clap", "dep:colored", "dep:libc", "dep:notify", "dep:thiserror", "dep:walkdir"]
