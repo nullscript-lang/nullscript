@@ -3,9 +3,7 @@ use super::emit::{apply, Edit};
 use super::reader::{read, Dialect};
 use super::scope::resolve;
 use super::token::{Group, Role, Token, TokenKind};
-use crate::language::keywords::{
-    nullscript_for_console, nullscript_for_global, nullscript_for_syntax,
-};
+use crate::language::keywords::Vocabulary;
 use std::borrow::Cow;
 
 pub fn convert(source: &str) -> Result<String, Vec<Diagnostic>> {
@@ -26,7 +24,7 @@ pub fn convert(source: &str) -> Result<String, Vec<Diagnostic>> {
 }
 
 fn verify(source: &str, tokens: &[Token], converted: &str) -> Result<(), Vec<Diagnostic>> {
-    let compiled = super::compile(converted)?;
+    let compiled = super::compile_with(converted, &|_| None)?;
     let (actual, _) = read(&compiled.code, Dialect::JavaScript);
     let mismatch = tokens
         .iter()
@@ -75,76 +73,47 @@ impl<'a> NullScriptEmitter<'a> {
     fn edit(&self, index: usize) -> Edit<'a> {
         let token = &self.tokens[index];
         let text = self.text(index);
+        let vocabulary = Vocabulary::current();
         let word = |word: &'static str| Edit::Text(Cow::Borrowed(word));
         match token.role {
-            Role::Keyword("async") if self.role(index + 1) == Some(Role::Keyword("function")) => {
-                word("run later")
-            }
-            Role::Keyword("function")
-                if index > 0 && self.role(index - 1) == Some(Role::Keyword("async")) =>
-            {
-                Edit::Drop
-            }
             Role::Keyword("default")
                 if index > 0 && self.role(index - 1) == Some(Role::Keyword("export")) =>
             {
                 Edit::Keep
             }
-            Role::Keyword(canonical) => nullscript_for_syntax(canonical).map_or(Edit::Keep, word),
-            Role::Modifier("static") if self.precedes_method(index) => word("run forever"),
-            Role::Modifier("async") => {
-                let follows_static =
-                    index > 0 && self.role(index - 1) == Some(Role::Modifier("static"));
-                word(if follows_static { "later" } else { "run later" })
+            Role::Keyword(canonical) => vocabulary.for_syntax(canonical).map_or(Edit::Keep, word),
+            Role::Modifier(canonical) => vocabulary.for_syntax(canonical).map_or(Edit::Keep, word),
+            Role::MemberName if text == "constructor" && self.is_class_method(index) => {
+                vocabulary.for_syntax(text).map_or(Edit::Keep, word)
             }
-            Role::Modifier(canonical) => nullscript_for_syntax(canonical).map_or(Edit::Keep, word),
-            Role::MemberName => self.member_name(index, text),
-            Role::ConsoleMember => nullscript_for_console(text).map_or(Edit::Keep, word),
-            Role::Reference => nullscript_for_global(text).map_or(Edit::Keep, word),
+            Role::Reference => vocabulary.for_global(text).map_or(Edit::Keep, word),
             Role::Shorthand => Edit::Keep,
             Role::Plain if token.kind == TokenKind::Punctuator => self.operator(index, text),
             _ => Edit::Keep,
         }
     }
 
-    fn precedes_method(&self, index: usize) -> bool {
-        let next = self.tokens.get(index + 1);
-        next.is_some_and(|token| token.role == Role::Modifier("async"))
-            || (next.is_some_and(|token| token.role == Role::MemberName)
-                && self
-                    .tokens
-                    .get(index + 2)
-                    .is_some_and(|token| token.group == Group::Parameters))
-    }
-
-    fn member_name(&self, index: usize, text: &'a str) -> Edit<'a> {
+    fn is_class_method(&self, index: usize) -> bool {
         let is_method = self
             .tokens
             .get(index + 1)
             .is_some_and(|token| token.group == Group::Parameters);
-        let in_class = self
-            .tokens
-            .get(self.tokens[index].container)
-            .is_some_and(|container| container.group == Group::Class);
-        let has_prefix = index > 0
-            && (matches!(self.role(index - 1), Some(Role::Modifier(_)))
-                || self.text(index - 1) == "*");
-        if !is_method || !in_class || has_prefix {
-            return Edit::Keep;
-        }
-        let name = if text == "constructor" {
-            "__init__"
-        } else {
-            text
-        };
-        Edit::Text(Cow::Owned(format!("run {name}")))
+        let container = self.tokens.get(self.tokens[index].container);
+        is_method && container.is_some_and(|token| token.group == Group::Class)
     }
 
     fn operator(&self, index: usize, text: &str) -> Edit<'a> {
-        let Some(word) = nullscript_for_syntax(text) else {
+        let Some(word) = Vocabulary::current().for_syntax(text) else {
             return Edit::Keep;
         };
         let token = &self.tokens[index];
+        let is_tag = self
+            .tokens
+            .get(token.container)
+            .is_some_and(|container| container.group == Group::Element);
+        if is_tag {
+            return Edit::Keep;
+        }
         let bytes = self.source.as_bytes();
         let is_tight = |byte: Option<&u8>| byte.is_some_and(|byte| !byte.is_ascii_whitespace());
         let previous = token

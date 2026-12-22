@@ -1,3 +1,4 @@
+use super::legacy::LEGACY_KEYWORDS;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -93,11 +94,11 @@ pub struct Keyword {
     pub javascript: &'static str,
     pub category: Category,
     pub scope: Scope,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub alias_of: Option<&'static str>,
+    #[serde(skip)]
+    pub is_positional: bool,
 }
 
-const fn keyword(
+pub(super) const fn keyword(
     nullscript: &'static str,
     javascript: &'static str,
     category: Category,
@@ -108,13 +109,12 @@ const fn keyword(
         javascript,
         category,
         scope,
-        alias_of: None,
+        is_positional: false,
     }
 }
 
-const fn alias(
+pub(super) const fn positional(
     nullscript: &'static str,
-    alias_of: &'static str,
     javascript: &'static str,
     category: Category,
 ) -> Keyword {
@@ -123,241 +123,116 @@ const fn alias(
         javascript,
         category,
         scope: Scope::Contextual,
-        alias_of: Some(alias_of),
+        is_positional: true,
     }
 }
 
 pub static KEYWORDS: &[Keyword] = &[
-    keyword("run", "function", Category::Functions, Scope::Reserved),
-    keyword("return", "return", Category::ControlFlow, Scope::Reserved),
-    keyword("let", "let", Category::Variables, Scope::Reserved),
-    keyword("fixed", "const", Category::Variables, Scope::Reserved),
-    keyword("var", "var", Category::Variables, Scope::Reserved),
-    keyword("share", "export", Category::Modules, Scope::Reserved),
-    keyword("use", "import", Category::Modules, Scope::Reserved),
-    keyword("whatever", "if", Category::ControlFlow, Scope::Reserved),
-    keyword("otherwise", "else", Category::ControlFlow, Scope::Reserved),
-    keyword("since", "for", Category::ControlFlow, Scope::Reserved),
-    keyword("when", "while", Category::ControlFlow, Scope::Reserved),
-    keyword("switch", "switch", Category::ControlFlow, Scope::Reserved),
+    keyword("incase", "if", Category::ControlFlow, Scope::Reserved),
+    keyword("orelse", "else", Category::ControlFlow, Scope::Reserved),
+    keyword("foreach", "for", Category::ControlFlow, Scope::Reserved),
+    keyword("whilst", "while", Category::ControlFlow, Scope::Reserved),
+    keyword("do", "do", Category::ControlFlow, Scope::Reserved),
+    keyword("switchon", "switch", Category::ControlFlow, Scope::Reserved),
     keyword("case", "case", Category::ControlFlow, Scope::Reserved),
-    keyword("done", "default", Category::ControlFlow, Scope::Contextual),
-    keyword("stop", "break", Category::ControlFlow, Scope::Contextual),
     keyword(
-        "keepgoing",
+        "bydefault",
+        "default",
+        Category::ControlFlow,
+        Scope::Reserved,
+    ),
+    keyword("breakout", "break", Category::ControlFlow, Scope::Reserved),
+    keyword(
+        "continueon",
         "continue",
         Category::ControlFlow,
-        Scope::Contextual,
+        Scope::Reserved,
     ),
-    keyword("test", "try", Category::ErrorHandling, Scope::Contextual),
-    keyword("grab", "catch", Category::ErrorHandling, Scope::Contextual),
+    keyword("return", "return", Category::ControlFlow, Scope::Reserved),
+    keyword("let", "let", Category::Variables, Scope::Reserved),
+    keyword("constant", "const", Category::Variables, Scope::Reserved),
+    keyword("var", "var", Category::Variables, Scope::Reserved),
+    positional("func", "function", Category::Functions),
+    keyword("trythis", "try", Category::ErrorHandling, Scope::Reserved),
+    keyword("catchit", "catch", Category::ErrorHandling, Scope::Reserved),
     keyword(
-        "atLast",
+        "finallydo",
         "finally",
         Category::ErrorHandling,
-        Scope::Contextual,
+        Scope::Reserved,
     ),
-    keyword("fresh", "new", Category::ObjectOriented, Scope::Reserved),
-    keyword("self", "this", Category::ObjectOriented, Scope::Contextual),
     keyword(
-        "parent",
+        "throwout",
+        "throw",
+        Category::ErrorHandling,
+        Scope::Reserved,
+    ),
+    keyword(
+        "classdef",
+        "class",
+        Category::ObjectOriented,
+        Scope::Reserved,
+    ),
+    keyword(
+        "extending",
+        "extends",
+        Category::ObjectOriented,
+        Scope::Reserved,
+    ),
+    keyword("anew", "new", Category::ObjectOriented, Scope::Reserved),
+    keyword("thisone", "this", Category::ObjectOriented, Scope::Reserved),
+    keyword(
+        "superior",
         "super",
         Category::ObjectOriented,
-        Scope::Contextual,
+        Scope::Reserved,
     ),
-    keyword("model", "class", Category::ObjectOriented, Scope::Reserved),
     keyword(
-        "remove",
+        "statically",
+        "static",
+        Category::ObjectOriented,
+        Scope::Reserved,
+    ),
+    keyword(
+        "deleting",
         "delete",
         Category::ObjectOriented,
-        Scope::Contextual,
+        Scope::Reserved,
     ),
+    positional("construct", "constructor", Category::ObjectOriented),
+    positional("getter", "get", Category::ObjectOriented),
+    positional("setter", "set", Category::ObjectOriented),
+    keyword("asyncly", "async", Category::Async, Scope::Reserved),
+    keyword("awaiting", "await", Category::Async, Scope::Reserved),
+    keyword("importing", "import", Category::Modules, Scope::Reserved),
+    keyword("exporting", "export", Category::Modules, Scope::Reserved),
+    keyword("truthy", "true", Category::Values, Scope::Reserved),
+    keyword("falsy", "false", Category::Values, Scope::Reserved),
     keyword("null", "null", Category::Values, Scope::Reserved),
-    keyword("yes", "true", Category::Values, Scope::Reserved),
-    keyword("no", "false", Category::Values, Scope::Reserved),
     keyword(
         "undefined",
         "undefined",
         Category::Values,
         Scope::Contextual,
     ),
-    keyword("is", "===", Category::Operators, Scope::Reserved),
-    keyword("isnt", "!==", Category::Operators, Scope::Reserved),
-    keyword("more", ">", Category::Operators, Scope::Reserved),
-    keyword("less", "<", Category::Operators, Scope::Reserved),
-    keyword("moreeq", ">=", Category::Operators, Scope::Reserved),
-    keyword("lesseq", "<=", Category::Operators, Scope::Reserved),
     keyword("and", "&&", Category::Operators, Scope::Reserved),
     keyword("or", "||", Category::Operators, Scope::Reserved),
     keyword("not", "!", Category::Operators, Scope::Reserved),
-    keyword("trigger", "throw", Category::ErrorHandling, Scope::Reserved),
-    keyword(
-        "inherits",
-        "extends",
-        Category::ObjectOriented,
-        Scope::Reserved,
-    ),
-    keyword(
-        "__init__",
-        "constructor",
-        Category::ObjectOriented,
-        Scope::Contextual,
-    ),
-    keyword(
-        "forever",
-        "static",
-        Category::ObjectOriented,
-        Scope::Contextual,
-    ),
-    keyword("later", "async", Category::Async, Scope::Contextual),
-    keyword("hold", "await", Category::Async, Scope::Reserved),
-    keyword("what", "typeof", Category::Operators, Scope::Reserved),
-    keyword("kind", "instanceof", Category::Operators, Scope::Reserved),
-    keyword("inside", "in", Category::Operators, Scope::Reserved),
-    keyword("part", "of", Category::Operators, Scope::Contextual),
-    keyword("nothing", "void", Category::Utility, Scope::Reserved),
-    keyword("using", "with", Category::Utility, Scope::Contextual),
-    keyword("freeze", "debugger", Category::Utility, Scope::Contextual),
-    keyword("pause", "yield", Category::Utility, Scope::Contextual),
-    keyword("getter", "get", Category::ObjectOriented, Scope::Contextual),
-    keyword("setter", "set", Category::ObjectOriented, Scope::Contextual),
-    keyword("speak", "console", Category::Console, Scope::Global),
-    keyword("say", "log", Category::Console, Scope::Console),
-    keyword("yell", "warn", Category::Console, Scope::Console),
-    keyword("scream", "error", Category::Console, Scope::Console),
-    keyword("whisper", "info", Category::Console, Scope::Console),
-    keyword("peek", "debug", Category::Console, Scope::Console),
-    keyword("check", "assert", Category::Console, Scope::Console),
-    keyword("wipe", "clear", Category::Console, Scope::Console),
-    keyword("tally", "count", Category::Console, Scope::Console),
-    keyword(
-        "resetcount",
-        "countReset",
-        Category::Console,
-        Scope::Console,
-    ),
-    keyword("dir", "dir", Category::Console, Scope::Console),
-    keyword("deepdir", "dirxml", Category::Console, Scope::Console),
-    keyword("group", "group", Category::Console, Scope::Console),
-    keyword("fold", "groupCollapsed", Category::Console, Scope::Console),
-    keyword("ungroup", "groupEnd", Category::Console, Scope::Console),
-    keyword("show", "table", Category::Console, Scope::Console),
-    keyword("time", "time", Category::Console, Scope::Console),
-    keyword("stoptimer", "timeEnd", Category::Console, Scope::Console),
-    keyword("logtimer", "timeLog", Category::Console, Scope::Console),
-    keyword("backtrace", "trace", Category::Console, Scope::Console),
-    keyword("thing", "Object", Category::GlobalObjects, Scope::Global),
-    keyword("list", "Array", Category::GlobalObjects, Scope::Global),
-    keyword("text", "String", Category::GlobalObjects, Scope::Global),
-    keyword("num", "Number", Category::GlobalObjects, Scope::Global),
-    keyword("bool", "Boolean", Category::GlobalObjects, Scope::Global),
-    keyword("clock", "Date", Category::GlobalObjects, Scope::Global),
-    keyword("maths", "Math", Category::GlobalObjects, Scope::Global),
-    keyword("json", "JSON", Category::GlobalObjects, Scope::Global),
-    keyword("pattern", "RegExp", Category::GlobalObjects, Scope::Global),
-    keyword("fail", "Error", Category::GlobalObjects, Scope::Global),
-    keyword("promise", "Promise", Category::GlobalObjects, Scope::Global),
-    keyword("dict", "Map", Category::GlobalObjects, Scope::Global),
-    keyword("unique", "Set", Category::GlobalObjects, Scope::Global),
-    keyword(
-        "weakdict",
-        "WeakMap",
-        Category::GlobalObjects,
-        Scope::Global,
-    ),
-    keyword(
-        "weakunique",
-        "WeakSet",
-        Category::GlobalObjects,
-        Scope::Global,
-    ),
-    keyword("symbol", "Symbol", Category::GlobalObjects, Scope::Global),
-    keyword("proxy", "Proxy", Category::GlobalObjects, Scope::Global),
-    keyword("reflect", "Reflect", Category::GlobalObjects, Scope::Global),
-    keyword("intl", "Intl", Category::GlobalObjects, Scope::Global),
-    keyword(
-        "wasm",
-        "WebAssembly",
-        Category::GlobalObjects,
-        Scope::Global,
-    ),
-    keyword(
-        "toint",
-        "parseInt",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword(
-        "tofloat",
-        "parseFloat",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword("isnan", "isNaN", Category::GlobalFunctions, Scope::Global),
-    keyword(
-        "isfinite",
-        "isFinite",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword(
-        "encodeurl",
-        "encodeURI",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword(
-        "encodeurlpart",
-        "encodeURIComponent",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword(
-        "decodeurl",
-        "decodeURI",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword(
-        "decodeurlpart",
-        "decodeURIComponent",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword("esc", "escape", Category::GlobalFunctions, Scope::Global),
-    keyword(
-        "unesc",
-        "unescape",
-        Category::GlobalFunctions,
-        Scope::Global,
-    ),
-    keyword("runcode", "eval", Category::GlobalFunctions, Scope::Global),
-    keyword("delay", "setTimeout", Category::Timing, Scope::Global),
-    keyword("repeat", "setInterval", Category::Timing, Scope::Global),
-    keyword("stopdelay", "clearTimeout", Category::Timing, Scope::Global),
-    keyword(
-        "stoprepeat",
-        "clearInterval",
-        Category::Timing,
-        Scope::Global,
-    ),
-    keyword("pull", "fetch", Category::GlobalFunctions, Scope::Global),
-    keyword("need", "require", Category::GlobalFunctions, Scope::Global),
-    alias("each", "since", "for", Category::ControlFlow),
-    alias("during", "when", "while", Category::ControlFlow),
-    alias("fallback", "done", "default", Category::ControlFlow),
-    alias("attempt", "test", "try", Category::ErrorHandling),
-    alias("atlast", "atLast", "finally", Category::ErrorHandling),
-    alias("above", "more", ">", Category::Operators),
-    alias("below", "less", "<", Category::Operators),
-    alias("atleast", "moreeq", ">=", Category::Operators),
-    alias("atmost", "lesseq", "<=", Category::Operators),
-    alias("kindof", "what", "typeof", Category::Operators),
-    alias("isa", "kind", "instanceof", Category::Operators),
-    alias("among", "part", "of", Category::Operators),
-    alias("shared", "forever", "static", Category::ObjectOriented),
-    alias("within", "using", "with", Category::Utility),
-    alias("breakpoint", "freeze", "debugger", Category::Utility),
+    positional("equals", "===", Category::Operators),
+    positional("notequals", "!==", Category::Operators),
+    positional("above", ">", Category::Operators),
+    positional("below", "<", Category::Operators),
+    positional("atleast", ">=", Category::Operators),
+    positional("atmost", "<=", Category::Operators),
+    positional("typename", "typeof", Category::Operators),
+    positional("isinstance", "instanceof", Category::Operators),
+    positional("within", "in", Category::Operators),
+    positional("outof", "of", Category::Operators),
+    keyword("yielding", "yield", Category::Utility, Scope::Reserved),
+    keyword("voiding", "void", Category::Utility, Scope::Reserved),
+    keyword("debugnow", "debugger", Category::Utility, Scope::Reserved),
+    keyword("withscope", "with", Category::Utility, Scope::Reserved),
+    keyword("terminal", "console", Category::Console, Scope::Global),
 ];
 
 static JAVASCRIPT_KEYWORDS: &[&str] = &[
@@ -406,95 +281,94 @@ static JAVASCRIPT_KEYWORDS: &[&str] = &[
     "yield",
 ];
 
-struct Tables {
+pub struct Vocabulary {
     by_nullscript: HashMap<&'static str, &'static Keyword>,
     syntax_by_javascript: HashMap<&'static str, &'static Keyword>,
-    global_by_javascript: HashMap<&'static str, &'static Keyword>,
-    console_by_javascript: HashMap<&'static str, &'static Keyword>,
-    javascript: HashMap<&'static str, &'static str>,
+    globals_by_javascript: HashMap<&'static str, &'static Keyword>,
 }
 
-fn tables() -> &'static Tables {
-    static TABLES: OnceLock<Tables> = OnceLock::new();
-    TABLES.get_or_init(|| {
-        let with_scope = |wanted: fn(Scope) -> bool| {
-            KEYWORDS
+impl Vocabulary {
+    fn new(keywords: &'static [Keyword]) -> Self {
+        let by_javascript = |accepts: fn(Scope) -> bool| {
+            keywords
                 .iter()
-                .filter(|entry| wanted(entry.scope) && entry.alias_of.is_none())
+                .filter(|entry| accepts(entry.scope))
                 .map(|entry| (entry.javascript, entry))
-                .collect::<HashMap<_, _>>()
+                .collect()
         };
-        Tables {
-            by_nullscript: KEYWORDS
+        Self {
+            by_nullscript: keywords
                 .iter()
                 .map(|entry| (entry.nullscript, entry))
                 .collect(),
-            syntax_by_javascript: with_scope(|scope| {
+            syntax_by_javascript: by_javascript(|scope| {
                 matches!(scope, Scope::Reserved | Scope::Contextual)
             }),
-            global_by_javascript: with_scope(|scope| scope == Scope::Global),
-            console_by_javascript: with_scope(|scope| scope == Scope::Console),
-            javascript: JAVASCRIPT_KEYWORDS
-                .iter()
-                .map(|word| (*word, *word))
-                .collect(),
+            globals_by_javascript: by_javascript(|scope| scope == Scope::Global),
         }
-    })
-}
+    }
 
-pub fn find(word: &str) -> Option<&'static Keyword> {
-    tables().by_nullscript.get(word).copied()
-}
+    pub fn current() -> &'static Self {
+        static CURRENT: OnceLock<Vocabulary> = OnceLock::new();
+        CURRENT.get_or_init(|| Self::new(KEYWORDS))
+    }
 
-pub fn is_alias(word: &str) -> bool {
-    find(word).is_some_and(|entry| entry.alias_of.is_some())
-}
+    pub fn legacy() -> &'static Self {
+        static LEGACY: OnceLock<Vocabulary> = OnceLock::new();
+        LEGACY.get_or_init(|| Self::new(LEGACY_KEYWORDS))
+    }
 
-pub fn is_reserved(word: &str) -> bool {
-    find(word).is_some_and(|entry| entry.scope == Scope::Reserved)
-}
+    pub fn find(&self, word: &str) -> Option<&'static Keyword> {
+        self.by_nullscript.get(word).copied()
+    }
 
-pub fn global_alias(word: &str) -> Option<&'static str> {
-    find(word)
-        .filter(|entry| entry.scope == Scope::Global)
-        .map(|entry| entry.javascript)
-}
+    fn find_in(&self, word: &str, accepts: fn(Scope) -> bool) -> Option<&'static str> {
+        self.find(word)
+            .filter(|entry| accepts(entry.scope))
+            .map(|entry| entry.javascript)
+    }
 
-pub fn console_alias(word: &str) -> Option<&'static str> {
-    find(word)
-        .filter(|entry| entry.scope == Scope::Console)
-        .map(|entry| entry.javascript)
-}
+    pub fn syntax(&self, word: &str) -> Option<&'static str> {
+        self.find_in(word, |scope| {
+            matches!(scope, Scope::Reserved | Scope::Contextual)
+        })
+    }
 
-pub fn syntax_alias(word: &str) -> Option<&'static str> {
-    find(word)
-        .filter(|entry| matches!(entry.scope, Scope::Reserved | Scope::Contextual))
-        .map(|entry| entry.javascript)
+    pub fn global(&self, word: &str) -> Option<&'static str> {
+        self.find_in(word, |scope| scope == Scope::Global)
+    }
+
+    pub fn console(&self, word: &str) -> Option<&'static str> {
+        self.find_in(word, |scope| scope == Scope::Console)
+    }
+
+    pub fn is_reserved(&self, word: &str) -> bool {
+        self.find(word)
+            .is_some_and(|entry| entry.scope == Scope::Reserved)
+    }
+
+    pub fn is_positional(&self, word: &str) -> bool {
+        self.find(word).is_some_and(|entry| entry.is_positional)
+    }
+
+    pub fn for_syntax(&self, javascript: &str) -> Option<&'static str> {
+        self.syntax_by_javascript
+            .get(javascript)
+            .map(|entry| entry.nullscript)
+    }
+
+    pub fn for_global(&self, javascript: &str) -> Option<&'static str> {
+        self.globals_by_javascript
+            .get(javascript)
+            .map(|entry| entry.nullscript)
+    }
 }
 
 pub fn javascript_keyword(word: &str) -> Option<&'static str> {
-    tables().javascript.get(word).copied()
-}
-
-pub fn nullscript_for_syntax(javascript: &str) -> Option<&'static str> {
-    tables()
-        .syntax_by_javascript
-        .get(javascript)
-        .map(|entry| entry.nullscript)
-}
-
-pub fn nullscript_for_global(javascript: &str) -> Option<&'static str> {
-    tables()
-        .global_by_javascript
-        .get(javascript)
-        .map(|entry| entry.nullscript)
-}
-
-pub fn nullscript_for_console(javascript: &str) -> Option<&'static str> {
-    tables()
-        .console_by_javascript
-        .get(javascript)
-        .map(|entry| entry.nullscript)
+    JAVASCRIPT_KEYWORDS
+        .binary_search(&word)
+        .ok()
+        .map(|index| JAVASCRIPT_KEYWORDS[index])
 }
 
 #[cfg(test)]
@@ -509,23 +383,28 @@ mod tests {
     }
 
     #[test]
-    fn every_javascript_target_is_unique_within_its_scope() {
-        let targets: HashSet<_> = KEYWORDS
-            .iter()
-            .filter(|entry| entry.alias_of.is_none())
-            .map(|entry| (entry.javascript, entry.scope == Scope::Console))
-            .collect();
-        let primary = KEYWORDS.iter().filter(|entry| entry.alias_of.is_none());
-        assert_eq!(targets.len(), primary.count());
+    fn every_javascript_word_has_one_translation() {
+        let targets: HashSet<_> = KEYWORDS.iter().map(|entry| entry.javascript).collect();
+        assert_eq!(targets.len(), KEYWORDS.len());
     }
 
     #[test]
-    fn aliases_match_their_primary_keyword() {
+    fn javascript_keywords_are_sorted() {
+        assert!(JAVASCRIPT_KEYWORDS.is_sorted());
+        assert_eq!(javascript_keyword("while"), Some("while"));
+        assert_eq!(javascript_keyword("whilst"), None);
+    }
+
+    #[test]
+    fn every_word_resembles_its_javascript_word() {
         for entry in KEYWORDS {
-            let Some(primary) = entry.alias_of else {
-                continue;
-            };
-            assert_eq!(find(primary).unwrap().javascript, entry.javascript);
+            let is_symbol = !entry.javascript.starts_with(char::is_alphabetic);
+            let is_exception = matches!(entry.nullscript, "incase" | "terminal");
+            assert!(
+                is_symbol || is_exception || entry.nullscript.contains(&entry.javascript[..2]),
+                "{}",
+                entry.nullscript
+            );
         }
     }
 

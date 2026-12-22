@@ -1,4 +1,4 @@
-use crate::language::keywords::{Scope, KEYWORDS};
+use crate::language::keywords::KEYWORDS;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -19,74 +19,66 @@ pub struct CompletionItem {
     pub snippet: bool,
 }
 
-const MATHS_METHODS: &[(&str, &str)] = &[
-    ("abs", "Absolute value"),
-    ("ceil", "Round up to integer"),
-    ("floor", "Round down to integer"),
-    ("round", "Round to nearest integer"),
-    ("max", "Maximum value"),
-    ("min", "Minimum value"),
-    ("pow", "Power/exponentiation"),
-    ("sqrt", "Square root"),
-    ("random", "Random number 0-1"),
-    ("sin", "Sine function"),
-    ("cos", "Cosine function"),
-    ("tan", "Tangent function"),
-];
-
-const THING_METHODS: &[(&str, &str)] = &[
-    ("keys", "Get object keys"),
-    ("values", "Get object values"),
-    ("entries", "Get key-value pairs"),
-    ("assign", "Copy properties"),
-    ("create", "Create object with prototype"),
-    ("defineProperty", "Define property"),
-    ("freeze", "Freeze object"),
-    ("seal", "Seal object"),
+const TERMINAL_METHODS: &[(&str, &str)] = &[
+    ("log", "Print a message"),
+    ("info", "Print information"),
+    ("warn", "Print a warning"),
+    ("error", "Print an error"),
+    ("debug", "Print debug output"),
+    ("table", "Print rows as a table"),
+    ("assert", "Print an error when a condition is false"),
+    ("count", "Count how often this call runs"),
+    ("dir", "Print the properties of an object"),
+    ("group", "Indent the following output"),
+    ("groupEnd", "End the current group"),
+    ("time", "Start a timer"),
+    ("timeEnd", "Stop a timer and print the elapsed time"),
+    ("trace", "Print a stack trace"),
+    ("clear", "Clear the output"),
 ];
 
 const SNIPPETS: &[(&str, &str, &str)] = &[
     (
         "function",
         "Create a function",
-        "run ${1:functionName}(${2:params}) {\n    $0\n}",
+        "func ${1:functionName}(${2:params}) {\n    $0\n}",
     ),
     (
         "class",
         "Create a class",
-        "model ${1:ClassName} {\n    run __init__(${2:params}) {\n        $0\n    }\n}",
+        "classdef ${1:ClassName} {\n    construct(${2:params}) {\n        $0\n    }\n}",
     ),
-    (
-        "if",
-        "If statement",
-        "whatever (${1:condition}) {\n    $0\n}",
-    ),
+    ("if", "If statement", "incase (${1:condition}) {\n    $0\n}"),
     (
         "for",
         "For loop",
-        "since (let ${1:i} = 0; ${1:i} less ${2:length}; ${1:i}++) {\n    $0\n}",
+        "foreach (constant ${1:item} outof ${2:items}) {\n    $0\n}",
     ),
-    ("while", "While loop", "when (${1:condition}) {\n    $0\n}"),
+    (
+        "while",
+        "While loop",
+        "whilst (${1:condition}) {\n    $0\n}",
+    ),
     (
         "try",
         "Try-catch block",
-        "test {\n    $0\n} grab (${1:error}) {\n    speak.scream(${1:error});\n}",
+        "trythis {\n    $0\n} catchit (${1:error}) {\n    terminal.error(${1:error});\n}",
     ),
     (
         "import",
         "Import statement",
-        "use { ${1:imports} } from '${2:module}';",
+        "importing { ${1:names} } from \"${2:module}\";",
     ),
-    ("export", "Export statement", "share { ${1:exports} };"),
+    ("export", "Export statement", "exporting { ${1:names} };"),
     (
         "async",
         "Async function",
-        "run later ${1:functionName}(${2:params}) {\n    $0\n}",
+        "asyncly func ${1:functionName}(${2:params}) {\n    $0\n}",
     ),
     (
         "promise",
         "Promise",
-        "fresh promise((resolve, reject) => {\n    $0\n})",
+        "anew Promise((resolve, reject) => {\n    $0\n})",
     ),
 ];
 
@@ -117,68 +109,37 @@ fn member_completions(object: &str) -> Vec<CompletionItem> {
         .rsplit(|character: char| !(character.is_alphanumeric() || "_$.".contains(character)))
         .next()
         .unwrap_or_default();
-    match name {
-        "speak" => KEYWORDS
-            .iter()
-            .filter(|keyword| keyword.scope == Scope::Console)
-            .map(|keyword| {
-                method(
-                    "speak",
-                    "console",
-                    keyword.nullscript,
-                    keyword.javascript,
-                    "Console method",
-                )
-            })
-            .collect(),
-        "maths" => methods("maths", "Math", MATHS_METHODS),
-        "thing" => methods("thing", "Object", THING_METHODS),
-        _ => Vec::new(),
+    if name != "terminal" {
+        return Vec::new();
     }
-}
-
-fn methods(object: &str, target: &str, entries: &[(&str, &str)]) -> Vec<CompletionItem> {
-    entries
+    TERMINAL_METHODS
         .iter()
-        .map(|(name, description)| method(object, target, name, name, description))
+        .map(|(name, description)| CompletionItem {
+            label: name.to_string(),
+            kind: CompletionKind::Method,
+            detail: format!("terminal.{name} → console.{name}"),
+            documentation: description.to_string(),
+            insert_text: format!("{name}(${{1}})"),
+            sort_text: format!("1_{name}"),
+            snippet: true,
+        })
         .collect()
 }
 
-fn method(
-    object: &str,
-    target: &str,
-    name: &str,
-    javascript: &str,
-    description: &str,
-) -> CompletionItem {
-    CompletionItem {
-        label: name.to_string(),
-        kind: CompletionKind::Method,
-        detail: format!("{object}.{name} → {target}.{javascript}"),
-        documentation: description.to_string(),
-        insert_text: format!("{name}(${{1}})"),
-        sort_text: format!("1_{name}"),
-        snippet: true,
-    }
-}
-
 fn top_level_completions() -> Vec<CompletionItem> {
-    let keywords = KEYWORDS
-        .iter()
-        .filter(|keyword| keyword.scope != Scope::Console)
-        .map(|keyword| CompletionItem {
-            label: keyword.nullscript.to_string(),
-            kind: CompletionKind::Keyword,
-            detail: format!("NullScript keyword → {}", keyword.javascript),
-            documentation: format!(
-                "{}: transpiles to '{}'",
-                keyword.category.label(),
-                keyword.javascript
-            ),
-            insert_text: keyword.nullscript.to_string(),
-            sort_text: format!("0_{}", keyword.nullscript),
-            snippet: false,
-        });
+    let keywords = KEYWORDS.iter().map(|keyword| CompletionItem {
+        label: keyword.nullscript.to_string(),
+        kind: CompletionKind::Keyword,
+        detail: format!("NullScript keyword → {}", keyword.javascript),
+        documentation: format!(
+            "{}: transpiles to '{}'",
+            keyword.category.label(),
+            keyword.javascript
+        ),
+        insert_text: keyword.nullscript.to_string(),
+        sort_text: format!("0_{}", keyword.nullscript),
+        snippet: false,
+    });
     let snippets = SNIPPETS.iter().map(|(label, detail, body)| CompletionItem {
         label: label.to_string(),
         kind: CompletionKind::Snippet,
@@ -208,15 +169,15 @@ mod tests {
 
     #[test]
     fn completes_members_while_typing() {
-        assert_eq!(labels("héé speak.scr"), ["scream"]);
-        assert!(labels("maths.").contains(&"abs".to_string()));
+        assert_eq!(labels("héé terminal.err"), ["error"]);
+        assert!(labels("terminal.").contains(&"table".to_string()));
         assert!(labels("other.").is_empty());
-        assert!(labels("my.speak.").is_empty());
+        assert!(labels("my.terminal.").is_empty());
     }
 
     #[test]
     fn completes_keywords() {
-        assert!(labels("whatev").contains(&"whatever".to_string()));
-        assert!(!labels("").contains(&"scream".to_string()));
+        assert!(labels("inca").contains(&"incase".to_string()));
+        assert!(!labels("").contains(&"table".to_string()));
     }
 }

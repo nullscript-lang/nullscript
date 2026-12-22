@@ -23,9 +23,9 @@ fn builds_every_sample_to_valid_javascript() {
 #[test]
 fn build_uses_configuration() {
     let workspace = Workspace::new();
-    workspace.write("src/a/main.ns", "speak.say(yes);\n");
-    workspace.write("src/skip/main.ns", "let fresh;\n");
-    workspace.write("src/node_modules/x/main.ns", "let fresh;\n");
+    workspace.write("src/a/main.ns", "terminal.log(truthy);\n");
+    workspace.write("src/skip/main.ns", "let anew;\n");
+    workspace.write("src/node_modules/x/main.ns", "let anew;\n");
     workspace.write(
         "nsconfig.json",
         r#"{"compilerOptions":{"rootDir":"./src","outDir":"./build","reports":{"dir":"reports","defaultFormat":"json"}},"include":["src/**/*.ns"],"exclude":["skip"]}"#,
@@ -39,11 +39,11 @@ fn build_uses_configuration() {
 #[test]
 fn build_writes_nothing_when_any_file_fails() {
     let workspace = Workspace::new();
-    workspace.write("src/a.ns", "speak.say(1);");
-    workspace.write("src/b.ns", "let fresh = 1;\nlet model = 2;");
-    workspace.write("src/c.ns", "run f() {");
+    workspace.write("src/a.ns", "terminal.log(1);");
+    workspace.write("src/b.ns", "let anew = 1;\nlet truthy = 2;");
+    workspace.write("src/c.ns", "func f() {");
     let error = workspace.fail(&["build", "src"]);
-    for expected in ["b.ns:1:5", "b.ns:2:5", "c.ns:1:9"] {
+    for expected in ["b.ns:1:5", "b.ns:2:5", "c.ns:1:10"] {
         assert!(error.contains(expected), "{error}");
     }
     assert!(!workspace.exists("dist"));
@@ -70,7 +70,7 @@ fn build_writes_working_source_maps() {
     let workspace = Workspace::new();
     workspace.write(
         "src/main.ns",
-        "let ok = yes;\nrun explode() { trigger fresh fail(\"boom\"); }\nexplode();\n",
+        "let ok = truthy;\nfunc explode() { throwout anew Error(\"boom\"); }\nexplode();\n",
     );
     workspace.succeed(&["build", "src", "--source-map"]);
     let output = Command::new("node")
@@ -79,7 +79,7 @@ fn build_writes_working_source_maps() {
         .output()
         .unwrap();
     let trace = stderr(&output).replace('\\', "/");
-    assert!(trace.contains("src/main.ns:2:25"), "{trace}");
+    assert!(trace.contains("src/main.ns:2:27"), "{trace}");
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn run_forwards_arguments_streams_and_exit_code() {
     let workspace = Workspace::new();
     workspace.write(
         "main.ns",
-        "speak.say(process.argv.slice(2).join(\"|\"));\nspeak.scream(\"oops\");\nprocess.stdin.on(\"data\", (chunk) => speak.say(`in:${chunk}`));\nprocess.stdin.on(\"end\", () => process.exit(7));\n",
+        "terminal.log(process.argv.slice(2).join(\"|\"));\nterminal.error(\"oops\");\nprocess.stdin.on(\"data\", (chunk) => terminal.log(`in:${chunk}`));\nprocess.stdin.on(\"end\", () => process.exit(7));\n",
     );
     let mut child = workspace
         .command(&["run", "main.ns", "--flag", "a b"])
@@ -106,7 +106,7 @@ fn run_forwards_arguments_streams_and_exit_code() {
 #[test]
 fn run_keeps_neighbouring_files() {
     let workspace = Workspace::new();
-    workspace.write("main.ns", "trigger fresh fail(\"boom\");");
+    workspace.write("main.ns", "throwout anew Error(\"boom\");");
     workspace.write("main.temp.js", "keep");
     let error = workspace.fail(&["run", "main.ns"]);
     assert!(error.contains("main.ns:1"), "{error}");
@@ -118,12 +118,12 @@ fn run_resolves_nullscript_imports() {
     let workspace = Workspace::new();
     workspace.write(
         "lib/math.ns",
-        "use { base } from \"../base.ns\";\nshare run add(a, b) { return a + b + base; }",
+        "importing { base } from \"../base.ns\";\nexporting func add(a, b) { return a + b + base; }",
     );
-    workspace.write("base.ns", "share fixed base = 100;");
+    workspace.write("base.ns", "exporting constant base = 100;");
     workspace.write(
         "main.ns",
-        "use { add } from \"./lib/math.ns\";\nspeak.say(add(1, 2));",
+        "importing { add } from \"./lib/math.ns\";\nterminal.log(add(1, 2));",
     );
     assert_eq!(workspace.succeed(&["run", "main.ns"]), "103\n");
     assert_eq!(workspace.files("lib"), ["math.ns"]);
@@ -133,7 +133,10 @@ fn run_resolves_nullscript_imports() {
 #[test]
 fn run_cleans_up_when_terminated() {
     let workspace = Workspace::new();
-    workspace.write("main.ns", "speak.say(\"ready\");\nrepeat(() => {}, 1000);");
+    workspace.write(
+        "main.ns",
+        "terminal.log(\"ready\");\nsetInterval(() => {}, 1000);",
+    );
     let mut child = workspace
         .command(&["run", "main.ns"])
         .stdout(Stdio::piped())
@@ -157,13 +160,13 @@ fn convert_refuses_to_overwrite() {
     assert!(workspace.fail(&["convert", "app.js"]).contains("--force"));
     assert_eq!(workspace.read("app.ns"), "keep");
     workspace.succeed(&["convert", "app.js", "--force", "--report"]);
-    assert_eq!(workspace.read("app.ns"), "whatever (a) { b(\"if\"); }\n");
+    assert_eq!(workspace.read("app.ns"), "incase (a) { b(\"if\"); }\n");
 }
 
 #[test]
 fn analyze_clean_removes_only_reports() {
     let workspace = Workspace::new();
-    workspace.write("src/main.ns", "speak.say(1);");
+    workspace.write("src/main.ns", "terminal.log(1);");
     workspace.succeed(&["analyze", "src", "--output", "src", "--format", "json"]);
     assert_eq!(workspace.files("src").len(), 2);
     workspace.succeed(&["analyze-clean", "--reports-dir", "src", "--force"]);
@@ -173,7 +176,7 @@ fn analyze_clean_removes_only_reports() {
 #[test]
 fn analyze_enforces_budgets() {
     let workspace = Workspace::new();
-    workspace.write("src/main.ns", "speak.say(\"a long enough line\");");
+    workspace.write("src/main.ns", "terminal.log(\"a long enough line\");");
     workspace.succeed(&["analyze", "src", "--bundle-size-limit", "1000"]);
     let error = workspace.fail(&["analyze", "src", "--bundle-size-limit", "10"]);
     assert!(error.contains("exceeds the limit"));
@@ -193,7 +196,7 @@ fn init_creates_a_working_project() {
         assert!(output.status.success(), "{}", stderr(&output));
         stdout(&output)
     };
-    assert_eq!(nsc(&["run", "src/main.ns"]), "Hello, NullScript! 🎭\n");
+    assert_eq!(nsc(&["run", "src/main.ns"]), "Hello, NullScript!\n");
     nsc(&["config", "--validate"]);
     nsc(&["build"]);
     let output = Command::new("node")
@@ -201,7 +204,7 @@ fn init_creates_a_working_project() {
         .current_dir(&project)
         .output()
         .unwrap();
-    assert_eq!(stdout(&output), "Hello, NullScript! 🎭\n");
+    assert_eq!(stdout(&output), "Hello, NullScript!\n");
     nsc(&["build", "src", "--outDir", "dist/test/src"]);
     nsc(&["build", "tests", "--outDir", "dist/test/tests"]);
     let output = Command::new("node")
@@ -225,27 +228,27 @@ fn init_keeps_existing_files() {
 #[test]
 fn complete_handles_multibyte_text() {
     let workspace = Workspace::new();
-    workspace.write("main.ns", "speak.say(\"héé\");\nlet x = 1;");
+    workspace.write("main.ns", "terminal.log(\"héé\");\nlet x = 1;");
     workspace.succeed(&["complete", "main.ns", "--line", "2", "--column", "11"]);
-    workspace.write("next.ns", "/* é */ speak.scr");
-    let output = workspace.succeed(&["complete", "next.ns", "--line", "1", "--column", "18"]);
-    assert!(output.contains("speak.scream"));
-    assert!(!output.contains("speak.say"));
+    workspace.write("next.ns", "/* é */ terminal.err");
+    let output = workspace.succeed(&["complete", "next.ns", "--line", "1", "--column", "21"]);
+    assert!(output.contains("terminal.error"));
+    assert!(!output.contains("terminal.log"));
 }
 
 #[test]
 fn keywords_filters_by_category() {
     let workspace = Workspace::new();
     let output = workspace.succeed(&["keywords", "--category", "boolean values"]);
-    assert!(output.contains("yes"));
-    assert!(!output.contains("whatever"));
+    assert!(output.contains("truthy"));
+    assert!(!output.contains("incase"));
     workspace.fail(&["keywords", "--category", "nope"]);
 }
 
 #[test]
 fn debug_rejects_lines_without_statements() {
     let workspace = Workspace::new();
-    workspace.write("main.ns", "let a = 1;\n\nspeak.say(a);");
+    workspace.write("main.ns", "let a = 1;\n\nterminal.log(a);");
     let error = workspace.fail(&["debug", "main.ns", "--breakpoint", "2"]);
     assert!(error.contains("No statement starts on line 2"));
     assert_eq!(workspace.files("."), ["main.ns"]);
@@ -254,7 +257,7 @@ fn debug_rejects_lines_without_statements() {
 #[test]
 fn debug_records_profiles() {
     let workspace = Workspace::new();
-    workspace.write("main.ns", "speak.say(1);");
+    workspace.write("main.ns", "terminal.log(1);");
     workspace.succeed(&["debug", "main.ns", "--profile"]);
     assert!(workspace
         .files("reports")
@@ -265,7 +268,7 @@ fn debug_records_profiles() {
 #[test]
 fn dev_rebuilds_the_latest_save() {
     let workspace = Workspace::new();
-    workspace.write("src/nested/main.ns", "speak.say(0);");
+    workspace.write("src/nested/main.ns", "terminal.log(0);");
     let mut child = workspace
         .command(&["dev", "src"])
         .stdout(Stdio::null())
@@ -286,7 +289,7 @@ fn dev_rebuilds_the_latest_save() {
     let started = settles(&|| workspace.exists(target));
     sleep(Duration::from_millis(300));
     for value in 1..=5 {
-        workspace.write("src/nested/main.ns", &format!("speak.say({value});"));
+        workspace.write("src/nested/main.ns", &format!("terminal.log({value});"));
         sleep(Duration::from_millis(20));
     }
     let rebuilt =
@@ -299,4 +302,31 @@ fn dev_rebuilds_the_latest_save() {
         started && rebuilt && removed,
         "{started} {rebuilt} {removed}"
     );
+}
+
+#[test]
+fn upgrade_rewrites_old_files_in_place() {
+    let workspace = Workspace::new();
+    workspace.write(
+        "src/old.ns",
+        "// yes\nfixed a = yes;\nwhatever (a) speak.say(\"no\");\n",
+    );
+    workspace.write("src/new.ns", "constant a = truthy;\n");
+    workspace.fail(&["upgrade", "src", "--check"]);
+    assert!(workspace.read("src/old.ns").contains("fixed"));
+    assert!(workspace.fail(&["build", "src"]).contains("nsc upgrade"));
+    workspace.succeed(&["upgrade", "src"]);
+    let expected = "// yes\nconstant a = truthy;\nincase (a) terminal.log(\"no\");\n";
+    assert_eq!(workspace.read("src/old.ns"), expected);
+    assert_eq!(workspace.read("src/new.ns"), "constant a = truthy;\n");
+    workspace.succeed(&["upgrade", "src", "--check"]);
+}
+
+#[test]
+fn upgrade_changes_nothing_when_any_file_conflicts() {
+    let workspace = Workspace::new();
+    workspace.write("a.ns", "fixed a = 1;");
+    workspace.write("b.ns", "fixed truthy = 1;");
+    assert!(workspace.fail(&["upgrade", "."]).contains("b.ns:1:7"));
+    assert_eq!(workspace.read("a.ns"), "fixed a = 1;");
 }

@@ -12,6 +12,7 @@ pub mod init;
 pub mod keywords;
 pub mod run;
 pub mod system;
+pub mod upgrade;
 
 use crate::config::loader::NullScriptConfig;
 use crate::errors::NullScriptError;

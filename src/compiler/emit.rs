@@ -1,6 +1,7 @@
+use super::reader::Dialect;
 use super::source_map::Segment;
 use super::token::{Group, Role, Token, TokenKind};
-use crate::language::keywords::{console_alias, global_alias};
+use crate::language::keywords::Vocabulary;
 use std::borrow::Cow;
 
 pub enum Edit<'a> {
@@ -125,6 +126,7 @@ fn accepts_statement_before(source: &str, tokens: &[Token], index: usize) -> boo
 }
 
 pub struct JavaScriptEmitter<'a> {
+    pub dialect: Dialect,
     pub source: &'a str,
     pub tokens: &'a [Token],
     pub rewrite_specifier: &'a dyn Fn(&str) -> Option<String>,
@@ -151,11 +153,17 @@ impl<'a> JavaScriptEmitter<'a> {
         self.tokens.get(index).map(|token| token.role)
     }
 
+    fn vocabulary(&self) -> &'static Vocabulary {
+        self.dialect
+            .vocabulary()
+            .unwrap_or_else(Vocabulary::current)
+    }
+
     fn global(&self, word: &str) -> Option<&'static str> {
-        if word == "self" {
+        if word == "self" && self.dialect == Dialect::Legacy {
             Some("this")
         } else {
-            global_alias(word)
+            self.vocabulary().global(word)
         }
     }
 
@@ -177,12 +185,15 @@ impl<'a> JavaScriptEmitter<'a> {
             Role::Modifier(_) | Role::FunctionInMember | Role::VariableInMember => {
                 self.member_prefix(index)
             }
-            Role::ConsoleMember => console_alias(text).map_or(Edit::Keep, replace),
+            Role::ConsoleMember => self.vocabulary().console(text).map_or(Edit::Keep, replace),
             Role::Reference => self.global(text).map_or(Edit::Keep, replace),
             Role::Shorthand => self.global(text).map_or(Edit::Keep, |target| {
                 Edit::Text(Cow::Owned(format!("{text}: {target}")))
             }),
-            Role::MemberName if text == "__init__" && self.in_class(token) => {
+            Role::MemberName
+                if self.in_class(token)
+                    && self.vocabulary().syntax(text) == Some("constructor") =>
+            {
                 replace("constructor")
             }
             Role::Specifier => self.specifier(text),

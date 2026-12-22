@@ -6,13 +6,16 @@ mod reader;
 mod scope;
 mod source_map;
 mod token;
+mod upgrade;
 
 pub use convert::convert;
 pub use diagnostic::Diagnostic;
 pub use emit::Statement;
 pub use layout::indent;
 pub use source_map::{inline as inline_source_map, render as render_source_map, Segment};
+pub use upgrade::{is_legacy, upgrade};
 
+use crate::language::keywords::Vocabulary;
 use diagnostic::LineIndex;
 use emit::JavaScriptEmitter;
 use reader::{read, Dialect};
@@ -42,8 +45,17 @@ pub fn compile_with(
     source: &str,
     rewrite_specifier: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Compiled, Vec<Diagnostic>> {
-    let (tokens, is_module) = analyze(source)?;
+    compile_dialect(source, Dialect::NullScript, rewrite_specifier)
+}
+
+fn compile_dialect(
+    source: &str,
+    dialect: Dialect,
+    rewrite_specifier: &dyn Fn(&str) -> Option<String>,
+) -> Result<Compiled, Vec<Diagnostic>> {
+    let (tokens, is_module) = analyze(source, dialect)?;
     let emitted = JavaScriptEmitter {
+        dialect,
         source,
         tokens: &tokens,
         rewrite_specifier,
@@ -77,20 +89,27 @@ fn is_decision(source: &str, token: &Token) -> bool {
 }
 
 pub fn check(source: &str) -> Vec<Diagnostic> {
-    analyze(source).err().unwrap_or_default()
+    analyze(source, Dialect::NullScript)
+        .err()
+        .unwrap_or_default()
 }
 
 pub fn keyword_usage(source: &str) -> Vec<&str> {
-    let (mut tokens, _) = read(source, Dialect::NullScript);
-    scope::resolve(source, &mut tokens, Dialect::NullScript);
+    usage(source, Dialect::NullScript)
+}
+
+fn usage(source: &str, dialect: Dialect) -> Vec<&str> {
+    let (mut tokens, _) = read(source, dialect);
+    scope::resolve(source, &mut tokens, dialect);
     tokens
         .iter()
-        .filter(|token| is_keyword_use(source, token))
+        .filter(|token| is_keyword_use(source, token, dialect))
         .map(|token| &source[token.start..token.end])
         .collect()
 }
 
-fn is_keyword_use(source: &str, token: &Token) -> bool {
+fn is_keyword_use(source: &str, token: &Token, dialect: Dialect) -> bool {
+    let vocabulary = dialect.vocabulary().unwrap_or_else(Vocabulary::current);
     let word = &source[token.start..token.end];
     match token.role {
         Role::Keyword(_)
@@ -101,20 +120,19 @@ fn is_keyword_use(source: &str, token: &Token) -> bool {
         | Role::VariableInMember
         | Role::StaticAccess
         | Role::ConstructorCall
-        | Role::ConsoleMember => crate::language::keywords::find(word).is_some(),
-        Role::Reference | Role::Shorthand => scope::is_soft_alias(word),
-        Role::MemberName => word == "__init__",
+        | Role::ConsoleMember => vocabulary.find(word).is_some(),
+        Role::Reference | Role::Shorthand => scope::is_replaceable_name(word, dialect),
+        Role::MemberName => vocabulary.syntax(word) == Some("constructor"),
         _ => false,
     }
 }
 
-fn analyze(source: &str) -> Result<(Vec<Token>, bool), Vec<Diagnostic>> {
-    let (mut tokens, problems) = read(source, Dialect::NullScript);
+fn analyze(source: &str, dialect: Dialect) -> Result<(Vec<Token>, bool), Vec<Diagnostic>> {
+    let (mut tokens, problems) = read(source, dialect);
     let is_incomplete = problems.iter().any(|problem| {
-        !problem.code.starts_with("typescript") && problem.code != "misplaced-forever"
+        !problem.code.starts_with("typescript") && problem.code != "misplaced-static"
     });
-    let resolution =
-        (!is_incomplete).then(|| scope::resolve(source, &mut tokens, Dialect::NullScript));
+    let resolution = (!is_incomplete).then(|| scope::resolve(source, &mut tokens, dialect));
     let is_module = resolution
         .as_ref()
         .is_some_and(|resolution| resolution.is_module);
@@ -124,6 +142,13 @@ fn analyze(source: &str) -> Result<(Vec<Token>, bool), Vec<Diagnostic>> {
             .into_iter()
             .flat_map(|resolution| resolution.problems),
     );
+    if problems
+        .iter()
+        .any(|problem| problem.code.starts_with("typescript"))
+    {
+        problems
+            .retain(|problem| !matches!(problem.code, "unknown-keyword" | "javascript-keyword"));
+    }
     if problems.is_empty() {
         Ok((tokens, is_module))
     } else {
@@ -133,3 +158,5 @@ fn analyze(source: &str) -> Result<(Vec<Token>, bool), Vec<Diagnostic>> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod upgrade_tests;

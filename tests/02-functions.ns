@@ -2,22 +2,22 @@
 // This file demonstrates function declarations in NullScript
 
 // Basic function declaration
-run greet(name) {
+func greet(name) {
     return `Hello, ${name}!`;
 }
 
 // Function with multiple parameters
-run add(a, b) {
+func add(a, b) {
     return a + b;
 }
 
 // Function with default parameters
-run createUser(name, age = 18, email = null) {
+func createUser(name, age = 18, email = null) {
     return {
         name: name,
         age: age,
         email: email,
-        createdAt: fresh clock()
+        createdAt: anew Date()
     };
 }
 
@@ -25,19 +25,19 @@ run createUser(name, age = 18, email = null) {
 let multiply = (x, y) => x * y;
 
 // Function with conditional logic
-run checkNumber(number) {
-    whatever (number more 0) {
+func checkNumber(number) {
+    incase (number above 0) {
         return "positive";
-    } otherwise {
+    } orelse {
         return "negative or zero";
     }
 }
 
 // Function with loops
-run processArray(items) {
+func processArray(items) {
     let results = [];
-    since (let i = 0; i less items.length; i++) {
-        whatever (items[i] more 0) {
+    foreach (let i = 0; i below items.length; i++) {
+        incase (items[i] above 0) {
             results.push(items[i] * 2);
         }
     }
@@ -45,4 +45,4 @@ run processArray(items) {
 }
 
 // Export functions
-share { greet, add, createUser, multiply, checkNumber, processArray };
+exporting { greet, add, createUser, multiply, checkNumber, processArray };

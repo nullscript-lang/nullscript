@@ -1,13 +1,22 @@
 use super::diagnostic::Problem;
 use super::token::{Group, Role, Token, TokenKind, NO_TOKEN};
-use crate::language::keywords::{
-    console_alias, is_alias, javascript_keyword, nullscript_for_console, syntax_alias,
-};
+use crate::language::keywords::{javascript_keyword, Vocabulary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialect {
     NullScript,
+    Legacy,
     JavaScript,
+}
+
+impl Dialect {
+    pub fn vocabulary(self) -> Option<&'static Vocabulary> {
+        match self {
+            Dialect::NullScript => Some(Vocabulary::current()),
+            Dialect::Legacy => Some(Vocabulary::legacy()),
+            Dialect::JavaScript => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -367,11 +376,9 @@ impl<'a> Reader<'a> {
     }
 
     fn canonical(&self, word: &str) -> Option<&'static str> {
-        let alias = match self.dialect {
-            Dialect::NullScript => syntax_alias(word),
-            Dialect::JavaScript => None,
-        };
-        alias
+        self.dialect
+            .vocabulary()
+            .and_then(|vocabulary| vocabulary.syntax(word))
             .or_else(|| javascript_keyword(word))
             .filter(|canonical| !matches!(*canonical, "undefined" | "constructor"))
     }
@@ -391,9 +398,15 @@ impl<'a> Reader<'a> {
         }
     }
 
+    fn is_positional(&self, word: &str) -> bool {
+        self.dialect
+            .vocabulary()
+            .is_some_and(|vocabulary| vocabulary.is_positional(word))
+    }
+
     fn is_operator_position(&self, word: &str, end: usize) -> bool {
         let next = self.upcoming_from(end);
-        if !(self.newline && is_alias(word)) {
+        if !(self.newline && self.is_positional(word)) {
             return next.starts_operand();
         }
         let is_literal = next.is_quote() || next.byte.is_some_and(|byte| byte.is_ascii_digit());
@@ -412,6 +425,12 @@ impl<'a> Reader<'a> {
     }
 
     fn precedes_body(&self, opening: usize) -> bool {
+        self.after_parenthesis(opening).is_some_and(|next| {
+            next.is(b'{') || (next.is_word() && !next.newline && !self.precedes_operator(next))
+        })
+    }
+
+    fn after_parenthesis(&self, opening: usize) -> Option<Upcoming> {
         let mut position = opening;
         let mut depth = 0;
         while let Some(byte) = self.bytes.get(position).copied() {
@@ -429,13 +448,28 @@ impl<'a> Reader<'a> {
             }
             position += 1;
             if depth == 0 {
-                let next = self.upcoming_from(position);
-                let starts_statement =
-                    next.is_word() && !next.newline && !self.precedes_operator(next);
-                return next.is(b'{') || starts_statement;
+                return Some(self.upcoming_from(position));
             }
         }
-        false
+        None
+    }
+
+    fn declares_function(&self, next: Upcoming) -> bool {
+        if next.is_word() {
+            return !next.newline && !self.precedes_operator(next);
+        }
+        let mut signature = next;
+        if signature.is(b'*') {
+            signature = self.upcoming_from(signature.position + 1);
+            if signature.is_word() {
+                let name = self.word_at(signature.position);
+                signature = self.upcoming_from(signature.position + name.len());
+            }
+        }
+        signature.is(b'(')
+            && self
+                .after_parenthesis(signature.position)
+                .is_some_and(|after| after.is(b'{') || after.is(b':'))
     }
 
     fn follows_do_block(&self) -> bool {
@@ -573,7 +607,8 @@ impl<'a> Reader<'a> {
             && self.previous(2).is_some_and(|token| {
                 token.role == Role::Keyword("import")
                     || (token.role == Role::Reference
-                        && matches!(self.text(token), "need" | "require"))
+                        && (self.text(token) == "require"
+                            || (self.dialect == Dialect::Legacy && self.text(token) == "need")))
             });
         let role = if after_from || after_import || is_loader_argument {
             Role::Specifier
@@ -980,8 +1015,7 @@ impl<'a> Reader<'a> {
         }
         let candidate = first - 1;
         let word = self.text(&self.tokens[candidate]);
-        let is_async_word =
-            word == "async" || (word == "later" && self.dialect == Dialect::NullScript);
+        let is_async_word = self.canonical(word) == Some("async");
         if is_async_word
             && self.tokens[candidate].role == Role::Reference
             && !self.tokens[first].newline_before
@@ -1237,7 +1271,7 @@ impl<'a> Reader<'a> {
     }
 
     fn property_role(&self, word: &str, next: Upcoming) -> Role {
-        if self.dialect == Dialect::NullScript {
+        if self.dialect == Dialect::Legacy {
             if word == "forever" && next.is(b'.') && self.previous_is(1, ".") {
                 return Role::StaticAccess;
             }
@@ -1245,10 +1279,8 @@ impl<'a> Reader<'a> {
                 return Role::ConstructorCall;
             }
         }
-        let is_console_word = match self.dialect {
-            Dialect::NullScript => console_alias(word).is_some(),
-            Dialect::JavaScript => nullscript_for_console(word).is_some(),
-        };
+        let is_console_word =
+            self.dialect == Dialect::Legacy && Vocabulary::legacy().console(word).is_some();
         let follows_console = self.previous(2).is_some_and(|token| {
             token.role == Role::Reference && matches!(self.text(token), "speak" | "console")
         });
@@ -1267,7 +1299,7 @@ impl<'a> Reader<'a> {
             return self.accept(end, Role::MemberName, true, false);
         }
         match self.canonical(word) {
-            Some("function") if self.dialect == Dialect::NullScript => {
+            Some("function") if self.dialect != Dialect::JavaScript => {
                 self.accept(end, Role::FunctionInMember, false, false)
             }
             Some(modifier @ ("async" | "get" | "set")) => {
@@ -1284,7 +1316,7 @@ impl<'a> Reader<'a> {
             return self.accept(end, Role::Keyword("static"), false, false);
         }
         let precedes_name = next.is_word() || next.is_quote() || next.is_one_of(b"[#*0123456789");
-        if precedes_name && !(next.newline && is_alias(word)) {
+        if precedes_name && !(next.newline && self.is_positional(word)) {
             match canonical {
                 Some("function") => return self.accept(end, Role::FunctionInMember, false, false),
                 Some("const" | "let" | "var") => {
@@ -1354,7 +1386,7 @@ impl<'a> Reader<'a> {
     fn read_pending_name(&mut self, word: &str, end: usize, next: Upcoming) -> Option<bool> {
         let canonical = self.canonical(word);
         let follows_function = self.previous_role(1) == Some(Role::Keyword("function"));
-        let is_nullscript = self.dialect == Dialect::NullScript;
+        let is_nullscript = self.dialect != Dialect::JavaScript;
         let position = self.position;
         if let Some(class) = self.frame().class.as_mut() {
             if !class.named && canonical != Some("extends") && word != "implements" {
@@ -1380,7 +1412,7 @@ impl<'a> Reader<'a> {
         if !pending {
             return None;
         }
-        let is_modifier = next.is_word() || next.is(b'*') || (next.is(b'(') && word == "later");
+        let is_modifier = next.is_word() || next.is(b'*') || (next.is(b'(') && word != "async");
         if follows_function && is_nullscript && is_modifier && canonical == Some("async") {
             if let Some(function) = self.frame().function.as_mut() {
                 function.is_async = true;
@@ -1391,8 +1423,8 @@ impl<'a> Reader<'a> {
             self.problem(
                 position,
                 end,
-                "misplaced-forever",
-                format!("'{word}' is only allowed on methods inside a 'model'."),
+                "misplaced-static",
+                format!("'{word}' is only allowed on the members of a class."),
             );
             return Some(self.accept(end, Role::Plain, false, false));
         }
@@ -1436,7 +1468,7 @@ impl<'a> Reader<'a> {
             let is_operator = after_operand && self.is_operator_position(word, end);
             return is_operator.then(|| self.accept(end, keyword, false, false));
         }
-        let is_optional = is_alias(word);
+        let is_optional = self.is_positional(word);
         let accepted = match canonical {
             "typeof" if is_optional => {
                 !after_operand
@@ -1455,6 +1487,9 @@ impl<'a> Reader<'a> {
             "typeof" | "void" | "!" => !after_operand && next.starts_operand(),
             "new" => !after_operand && (next.starts_operand() || next.is(b'.')),
             "await" => !after_operand && next.starts_operand(),
+            "delete" if self.dialect == Dialect::NullScript => {
+                !after_operand && next.starts_operand()
+            }
             "delete" => {
                 !is_translated
                     || (!after_operand && next.is_word() && !self.precedes_operator(next))
@@ -1486,7 +1521,7 @@ impl<'a> Reader<'a> {
                     && after_operand
                     && next.starts_operand()
             }
-            "this" | "super" => !is_translated,
+            "this" | "super" => !is_translated || self.dialect == Dialect::NullScript,
             "extends" => self.frame().class.is_some(),
             "import" => {
                 next.is_one_of(b"(.")
@@ -1495,6 +1530,7 @@ impl<'a> Reader<'a> {
             }
             "export" => starts_statement && (next.is_word() || next.is_one_of(b"{*")),
             "class" => next.is_word() || next.is(b'{'),
+            "function" if is_optional => self.declares_function(next),
             "function" => next.is_word() || next.is_one_of(b"(*"),
             "async" => return self.read_async(word, end, next, starts_statement),
             _ => false,
@@ -1552,7 +1588,8 @@ impl<'a> Reader<'a> {
             let starts = self.starts_statement;
             return Some(self.accept(end, Role::Keyword("async"), false, starts));
         }
-        let declares = word == "later"
+        let declares = self.dialect == Dialect::Legacy
+            && word == "later"
             && starts_statement
             && self.canonical(following).is_none()
             && self.upcoming_from(next.position + following.len()).is(b'(');

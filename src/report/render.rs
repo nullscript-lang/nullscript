@@ -259,7 +259,7 @@ mod tests {
     fn sample() -> BuildReport {
         let mut recorder = Recorder::default();
         for name in ["<img src=x onerror=alert(1)>.ns", "b.ns"] {
-            let source = "whatever (a and b) c();";
+            let source = "incase (a and b) c();";
             recorder.record(
                 Path::new(name),
                 source,

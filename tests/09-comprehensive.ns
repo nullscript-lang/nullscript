@@ -2,101 +2,101 @@
 // This file demonstrates all NullScript features together
 
 // Import dependencies
-use { useState, useEffect } from "react";
-use express from "express";
+importing { useState, useEffect } from "react";
+importing express from "express";
 
 // Type definitions
-fixed User = {
+constant User = {
     id: "string",
     name: "string",
     email: "string",
     age: "number"
 };
 
-fixed ApiResponse = {
+constant ApiResponse = {
     data: "any",
     success: "boolean",
     message: "string"
 };
 
 // Class definition
-model UserManager {
-    fixed users = fresh dict();
+classdef UserManager {
+    users = anew Map();
 
-    run __init__() {
-        speak.say("UserManager initialized");
+    construct() {
+        terminal.log("UserManager initialized");
     }
 
-    run addUser(user) {
-        test {
-            whatever (user.name is null or user.email is null) {
-                trigger fresh fail("Name and email are required");
+    addUser(user) {
+        trythis {
+            incase (user.name equals null or user.email equals null) {
+                throwout anew Error("Name and email are required");
             }
 
-            let id = maths.random().toString(36).substr(2, 9);
-            self.users.set(id, user);
-            return { success: yes, id: id };
-        } grab (error) {
-            speak.say("Error adding user:", error.message);
-            return { success: no, error: error.message };
+            let id = Math.random().toString(36).substr(2, 9);
+            thisone.users.set(id, user);
+            return { success: truthy, id: id };
+        } catchit (error) {
+            terminal.log("Error adding user:", error.message);
+            return { success: falsy, error: error.message };
         }
     }
 
-    run getUser(id) {
-        whatever (self.users.has(id)) {
-            return self.users.get(id);
-        } otherwise {
+    getUser(id) {
+        incase (thisone.users.has(id)) {
+            return thisone.users.get(id);
+        } orelse {
             return null;
         }
     }
 
-     later loadUsers() {
-        test {
-            let response = hold pull("/api/users");
-            whatever (response.ok isnt yes) {
-                trigger fresh fail(`HTTP ${response.status}`);
+     asyncly loadUsers() {
+        trythis {
+            let response = awaiting fetch("/api/users");
+            incase (response.ok notequals truthy) {
+                throwout anew Error(`HTTP ${response.status}`);
             }
 
-            let users = hold response.json();
-            since (let user part users) {
-                self.addUser(user);
+            let users = awaiting response.json();
+            foreach (let user outof users) {
+                thisone.addUser(user);
             }
 
-            speak.say(`Loaded ${users.length} users`);
-        } grab (error) {
-            speak.say("Failed to load users:", error.message);
+            terminal.log(`Loaded ${users.length} users`);
+        } catchit (error) {
+            terminal.log("Failed to load users:", error.message);
         }
     }
 
-    run forever getStats() {
+    statically getStats() {
         return {
-            totalUsers: self.users.size,
-            timestamp: fresh clock()
+            totalUsers: thisone.users.size,
+            timestamp: anew Date()
         };
     }
 }
 
 // Utility functions
-run validateEmail(email) {
+func validateEmail(email) {
     let emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
 }
 
-run formatUser(user) {
-    whatever (user is null) {
+func formatUser(user) {
+    incase (user equals null) {
         return null;
     }
 
     return {
         ...user,
         selfplayName: `${user.name} (${user.age})`,
-        isAdult: user.age moreeq 18
+        isAdult: user.age atleast 18
     };
 }
 
 // Main application logic
-run later main() {
-    let userManager = fresh UserManager();
+asyncly func main() {
+    let userManager = anew UserManager();
 
     // Add some test users
     let testUsers = [
@@ -105,37 +105,37 @@ run later main() {
         { name: "Bob Johnson", email: "bob@example.com", age: 35 }
     ];
 
-    since (let user part testUsers) {
-        whatever (validateEmail(user.email)) {
+    foreach (let user outof testUsers) {
+        incase (validateEmail(user.email)) {
             let result = userManager.addUser(user);
-            whatever (result.success) {
-                speak.say(`Added user: ${user.name} with ID: ${result.id}`);
-            } otherwise {
-                speak.say(`Failed to add user: ${user.name}`);
+            incase (result.success) {
+                terminal.log(`Added user: ${user.name} with ID: ${result.id}`);
+            } orelse {
+                terminal.log(`Failed to add user: ${user.name}`);
             }
-        } otherwise {
-            speak.say(`Invalid email for user: ${user.name}`);
+        } orelse {
+            terminal.log(`Invalid email for user: ${user.name}`);
         }
     }
 
     // Load users from API
-    hold userManager.loadUsers();
+    awaiting userManager.loadUsers();
 
     // Get statistics
-    let stats = userManager.forever.getStats();
-    speak.say("User statistics:", stats);
+    let stats = userManager.getStats();
+    terminal.log("User statistics:", stats);
 }
 
 // Error handling wrapper
-run later runWithErrorHandling() {
-    test {
-        hold main();
-    } grab (error) {
-        speak.say("Application error:", error.message);
-    } atLast {
-        speak.say("Application finished");
+asyncly func runWithErrorHandling() {
+    trythis {
+        awaiting main();
+    } catchit (error) {
+        terminal.log("Application error:", error.message);
+    } finallydo {
+        terminal.log("Application finished");
     }
 }
 
 // Export everything
-share { UserManager, validateEmail, formatUser, main, runWithErrorHandling };
+exporting { UserManager, validateEmail, formatUser, main, runWithErrorHandling };
