@@ -45,11 +45,11 @@ pub fn run(args: KeywordsArgs) -> Outcome {
 }
 
 fn describe(keyword: &Keyword) -> String {
-    let javascript = keyword.javascript;
-    keyword.alias_of.map_or_else(
-        || format!("→ {javascript}"),
-        |primary| format!("→ {javascript} (same as {primary})"),
-    )
+    if keyword.nullscript == keyword.javascript {
+        "(unchanged)".to_string()
+    } else {
+        format!("→ {}", keyword.javascript)
+    }
 }
 
 fn parse_category(label: &str) -> Result<Category, NullScriptError> {

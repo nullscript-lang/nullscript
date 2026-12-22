@@ -14,6 +14,7 @@ use std::path::PathBuf;
   nsc build                         # Build using nsconfig.json
   nsc run hello.ns                  # Run a NullScript file directly
   nsc convert app.js                # Convert JavaScript to NullScript
+  nsc upgrade src/                  # Update NullScript 2 files to the current keywords
 
 🔧 PROJECT MANAGEMENT:
   nsc init my-project               # Create a new NullScript project
@@ -73,6 +74,8 @@ pub enum Commands {
     Debug(DebugArgs),
     #[command(about = "Convert JavaScript to NullScript")]
     Convert(ConvertArgs),
+    #[command(about = "Update NullScript 2 files to the current keywords")]
+    Upgrade(UpgradeArgs),
     #[command(about = "Show project statistics")]
     Analytics(AnalyticsArgs),
 }
@@ -285,6 +288,15 @@ pub struct ConvertArgs {
         help = "Overwrite an existing output file"
     )]
     pub force: bool,
+}
+
+#[derive(Args)]
+pub struct UpgradeArgs {
+    #[arg(help = "File or directory to upgrade", default_value = ".")]
+    pub path: PathBuf,
+
+    #[arg(long = "check", help = "List outdated files without changing them")]
+    pub check: bool,
 }
 
 #[derive(Args)]

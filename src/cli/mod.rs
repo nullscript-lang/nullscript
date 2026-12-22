@@ -40,6 +40,7 @@ fn execute(command: Commands) -> Outcome {
         Commands::AnalyzeClean(args) => commands::analyze_clean::run(args),
         Commands::Debug(args) => commands::debug::run(args),
         Commands::Convert(args) => commands::convert::run(args),
+        Commands::Upgrade(args) => commands::upgrade::run(args),
         Commands::Analytics(args) => commands::analytics::run(args),
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "nullscript"
-version = "2.1.0"
+version = "3.0.0"
 edition = "2021"
 rust-version = "1.82"
 description = "NullScript: TypeScript with attitude - a fun parody language that compiles to identical TypeScript/JavaScript"

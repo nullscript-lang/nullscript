@@ -9,28 +9,28 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const TEST_FILE: &str = r#"use { test } from "node:test";
-use assert from "node:assert/strict";
-use { greet } from "../src/greet.ns";
+const TEST_FILE: &str = r#"importing { test } from "node:test";
+importing assert from "node:assert/strict";
+importing { greet } from "../src/greet.ns";
 
 test("greets by name", () => {
-    assert.equal(greet("World"), "Hello, World! 🎭");
+    assert.equal(greet("World"), "Hello, World!");
 });
 "#;
 
-const GREET_FILE: &str = r#"share run greet(name) {
-    return `Hello, ${name}! 🎭`;
+const GREET_FILE: &str = r#"exporting func greet(name) {
+    return `Hello, ${name}!`;
 }
 "#;
 
-const MAIN_FILE: &str = r#"use { greet } from "./greet.ns";
+const MAIN_FILE: &str = r#"importing { greet } from "./greet.ns";
 
-fixed isAwesome = yes;
+constant name = "NullScript";
 
-whatever (isAwesome) {
-    speak.say(greet("NullScript"));
-} otherwise {
-    speak.scream("Something went wrong!");
+incase (name.length above 0) {
+    terminal.log(greet(name));
+} orelse {
+    terminal.error("Who should I greet?");
 }
 "#;
 

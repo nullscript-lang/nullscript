@@ -2,49 +2,49 @@
 // This file demonstrates control flow statements in NullScript
 
 // If-else statements
-run checkNumber(number) {
-    whatever (number more 0) {
+func checkNumber(number) {
+    incase (number above 0) {
         return "positive";
-    } otherwise {
+    } orelse {
         return "negative or zero";
     }
 }
 
 // Nested if-else
-run gradeScore(score) {
-    whatever (score moreeq 90) {
+func gradeScore(score) {
+    incase (score atleast 90) {
         return "A";
-    } otherwise whatever (score moreeq 80) {
+    } orelse incase (score atleast 80) {
         return "B";
-    } otherwise whatever (score moreeq 70) {
+    } orelse incase (score atleast 70) {
         return "C";
-    } otherwise {
+    } orelse {
         return "F";
     }
 }
 
 // For loops
-run sumArray(numbers) {
+func sumArray(numbers) {
     let total = 0;
-    since (let i = 0; i less numbers.length; i++) {
+    foreach (let i = 0; i below numbers.length; i++) {
         total += numbers[i];
     }
     return total;
 }
 
 // While loops
-run countdown(start) {
+func countdown(start) {
     let count = start;
-    when (count more 0) {
-        speak.say(count);
+    whilst (count above 0) {
+        terminal.log(count);
         count--;
     }
-    speak.say("Blast off!");
+    terminal.log("Blast off!");
 }
 
 // Switch statements
-run getDayName(dayNumber) {
-    switch (dayNumber) {
+func getDayName(dayNumber) {
+    switchon (dayNumber) {
         case 1:
             return "Monday";
         case 2:
@@ -59,28 +59,28 @@ run getDayName(dayNumber) {
             return "Saturday";
         case 7:
             return "Sunday";
-        done:
+        bydefault:
             return "Invalid day";
     }
 }
 
 // Break and continue
-run findFirstEven(numbers) {
-    since (let i = 0; i less numbers.length; i++) {
-        whatever (numbers[i] % 2 is 0) {
+func findFirstEven(numbers) {
+    foreach (let i = 0; i below numbers.length; i++) {
+        incase (numbers[i] % 2 equals 0) {
             return numbers[i];
-            stop;
+            breakout;
         }
     }
     return null;
 }
 
 // Loop with continue
-run filterPositive(numbers) {
+func filterPositive(numbers) {
     let positives = [];
-    since (let i = 0; i less numbers.length; i++) {
-        whatever (numbers[i] lesseq 0) {
-            keepgoing;
+    foreach (let i = 0; i below numbers.length; i++) {
+        incase (numbers[i] atmost 0) {
+            continueon;
         }
         positives.push(numbers[i]);
     }
@@ -88,4 +88,4 @@ run filterPositive(numbers) {
 }
 
 // Export functions
-share { checkNumber, gradeScore, sumArray, countdown, getDayName, findFirstEven, filterPositive };
+exporting { checkNumber, gradeScore, sumArray, countdown, getDayName, findFirstEven, filterPositive };

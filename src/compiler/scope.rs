@@ -1,7 +1,7 @@
 use super::diagnostic::Problem;
 use super::reader::Dialect;
 use super::token::{Group, Role, Token, TokenKind, NO_TOKEN};
-use crate::language::keywords::{find, global_alias, is_reserved, nullscript_for_global};
+use crate::language::keywords::Vocabulary;
 use std::collections::HashMap;
 
 struct FunctionRange {
@@ -24,8 +24,13 @@ pub struct Resolution {
     pub problems: Vec<Problem>,
 }
 
-pub fn is_soft_alias(word: &str) -> bool {
-    matches!(word, "self" | "parent") || global_alias(word).is_some()
+pub fn is_replaceable_name(word: &str, dialect: Dialect) -> bool {
+    match dialect {
+        Dialect::Legacy => {
+            matches!(word, "self" | "parent") || Vocabulary::legacy().global(word).is_some()
+        }
+        _ => Vocabulary::current().global(word).is_some(),
+    }
 }
 
 pub fn resolve(source: &str, tokens: &mut [Token], dialect: Dialect) -> Resolution {
@@ -43,7 +48,8 @@ pub fn resolve(source: &str, tokens: &mut [Token], dialect: Dialect) -> Resoluti
     scopes.check_await(tokens);
     if dialect == Dialect::NullScript {
         scopes.check_reserved_names(tokens);
-        scopes.check_javascript_statements(tokens);
+        scopes.check_javascript_keywords(tokens);
+        scopes.check_unknown_words(tokens);
     }
     Resolution {
         is_module: scopes.has_module_syntax,
@@ -296,7 +302,9 @@ impl<'a> Scopes<'a> {
                 let ends_entry = self.is(tokens, index + 1, ",") || self.is(tokens, index + 1, "}");
                 if ends_entry {
                     let word = self.text(&tokens[index]);
-                    if self.dialect == Dialect::NullScript && is_reserved(word) {
+                    if self.dialect == Dialect::NullScript
+                        && Vocabulary::current().is_reserved(word)
+                    {
                         self.problems.push(Problem::new(
                             tokens[index].start,
                             tokens[index].end,
@@ -449,6 +457,9 @@ impl<'a> Scopes<'a> {
         if token.kind != TokenKind::Word {
             return;
         }
+        if self.dialect == Dialect::NullScript && matches!(token.role, Role::Keyword(_)) {
+            token.role = Role::Declaration;
+        }
         if matches!(token.role, Role::Reference | Role::Shorthand) {
             token.role = Role::Declaration;
         }
@@ -457,9 +468,19 @@ impl<'a> Scopes<'a> {
     }
 
     fn shadow(&mut self, word: &'a str, range: (usize, usize)) {
-        if self.dialect == Dialect::JavaScript || word == "kindof" || is_soft_alias(word) {
+        if self.dialect == Dialect::JavaScript
+            || self.is_type_operator(word)
+            || is_replaceable_name(word, self.dialect)
+        {
             self.shadows.entry(word).or_default().push(range);
         }
+    }
+
+    fn is_type_operator(&self, word: &str) -> bool {
+        self.dialect
+            .vocabulary()
+            .and_then(|vocabulary| vocabulary.find(word))
+            .is_some_and(|entry| entry.is_positional && entry.javascript == "typeof")
     }
 
     fn merge_shadows(&mut self) {
@@ -506,9 +527,7 @@ impl<'a> Scopes<'a> {
             }
             if self.dialect == Dialect::JavaScript {
                 let alias = match role {
-                    Role::Keyword("this") => Some("self"),
-                    Role::Keyword("super") => Some("parent"),
-                    Role::Reference => nullscript_for_global(self.text(&tokens[index])),
+                    Role::Reference => Vocabulary::current().for_global(self.text(&tokens[index])),
                     _ => None,
                 };
                 if alias.is_some_and(|alias| self.is_shadowed(alias, index)) {
@@ -516,8 +535,9 @@ impl<'a> Scopes<'a> {
                     continue;
                 }
             }
-            if role == Role::Keyword("typeof") && self.is_shadowed("kindof", index) {
-                if self.text(&tokens[index]) == "kindof" {
+            if role == Role::Keyword("typeof") {
+                let word = self.text(&tokens[index]);
+                if self.is_type_operator(word) && self.is_shadowed(word, index) {
                     tokens[index].role = Role::Property;
                 }
                 continue;
@@ -528,7 +548,8 @@ impl<'a> Scopes<'a> {
             let word = self.text(&tokens[index]);
             if self.dialect == Dialect::JavaScript {
                 let is_free = !self.is_shadowed(word, index);
-                let clashes = is_reserved(word) || (is_free && is_soft_alias(word));
+                let clashes = Vocabulary::current().is_reserved(word)
+                    || (is_free && is_replaceable_name(word, Dialect::NullScript));
                 if clashes {
                     self.problems.push(Problem::new(
                         tokens[index].start,
@@ -544,11 +565,12 @@ impl<'a> Scopes<'a> {
                 };
                 continue;
             }
-            if !is_soft_alias(word) {
+            if !is_replaceable_name(word, self.dialect) {
                 continue;
             }
             let shadowed = self.is_shadowed(word, index);
-            let is_super = word == "parent"
+            let is_super = self.dialect == Dialect::Legacy
+                && word == "parent"
                 && !shadowed
                 && (self.is(tokens, index + 1, ".")
                     || self.is(tokens, index + 1, "(")
@@ -556,7 +578,7 @@ impl<'a> Scopes<'a> {
                 && self.inside_member(tokens, index);
             if is_super {
                 tokens[index].role = Role::Keyword("super");
-            } else if shadowed || word == "parent" {
+            } else if shadowed || (self.dialect == Dialect::Legacy && word == "parent") {
                 tokens[index].role = Role::Property;
                 if tokens
                     .get(index + 2)
@@ -577,7 +599,7 @@ impl<'a> Scopes<'a> {
             .filter(|token| token.role == Role::Declaration)
         {
             let word = self.text(token);
-            if is_reserved(word) {
+            if Vocabulary::current().is_reserved(word) {
                 self.problems.push(Problem::new(
                     token.start,
                     token.end,
@@ -613,7 +635,7 @@ impl<'a> Scopes<'a> {
                         token.start,
                         token.end,
                         "await-outside-async",
-                        format!("'{word}' is only allowed inside a 'later' function. Mark the enclosing function with 'later'."),
+                        format!("'{word}' is only allowed inside an 'asyncly' function. Mark the enclosing function with 'asyncly'."),
                     ));
                 }
                 _ => {}
@@ -630,7 +652,10 @@ impl<'a> Scopes<'a> {
                 continue;
             }
             let word = self.text(token);
-            let Some(keyword) = find(word).filter(|_| is_reserved(word)) else {
+            let Some(keyword) = Vocabulary::current()
+                .find(word)
+                .filter(|_| Vocabulary::current().is_reserved(word))
+            else {
                 continue;
             };
             let message = if token.role == Role::Declaration {
@@ -650,24 +675,30 @@ impl<'a> Scopes<'a> {
         }
     }
 
-    fn check_javascript_statements(&mut self, tokens: &[Token]) {
+    fn check_javascript_keywords(&mut self, tokens: &[Token]) {
         for (index, token) in tokens.iter().enumerate() {
-            if !(token.newline_before || index == 0) {
-                continue;
-            }
             let word = self.text(token);
-            let replacement = match (token.role, word) {
-                (Role::Keyword("function"), "function") if !self.is(tokens, index + 1, "(") => {
-                    "run"
+            let canonical = match token.role {
+                Role::Keyword("default")
+                    if index > 0 && tokens[index - 1].role == Role::Keyword("export") =>
+                {
+                    continue
                 }
-                (Role::Keyword("const"), "const") => "fixed",
-                (Role::Keyword("if"), "if") => "whatever",
-                (Role::Keyword("else"), "else") => "otherwise",
-                (Role::Keyword("class"), "class") => "model",
-                (Role::Keyword("try"), "try") => "test",
-                (Role::Keyword("catch"), "catch") => "grab",
-                (Role::Keyword("finally"), "finally") => "atLast",
+                Role::Keyword(canonical) | Role::Modifier(canonical) => canonical,
+                Role::AsyncAfterFunction => "async",
+                Role::MemberName
+                    if word == "constructor" && self.is_class_method(tokens, index) =>
+                {
+                    "constructor"
+                }
                 _ => continue,
+            };
+            let is_word = word.starts_with(|first: char| first.is_ascii_alphabetic());
+            let replacement = Vocabulary::current().for_syntax(canonical);
+            let Some(replacement) = replacement
+                .filter(|replacement| is_word && word == canonical && *replacement != word)
+            else {
+                continue;
             };
             self.problems.push(Problem::new(
                 token.start,
@@ -676,5 +707,60 @@ impl<'a> Scopes<'a> {
                 format!("Use '{replacement}' instead of the JavaScript keyword '{word}'."),
             ));
         }
+    }
+
+    fn is_class_method(&self, tokens: &[Token], index: usize) -> bool {
+        let is_method = tokens
+            .get(index + 1)
+            .is_some_and(|token| token.group == Group::Parameters);
+        let container = tokens.get(tokens[index].container);
+        is_method && container.is_some_and(|token| token.group == Group::Class)
+    }
+
+    fn check_unknown_words(&mut self, tokens: &[Token]) {
+        for (index, token) in tokens.iter().enumerate() {
+            let is_import_attribute = index > 0
+                && self.text(token) == "with"
+                && tokens[index - 1].role == Role::Specifier;
+            if token.role != Role::Reference || is_import_attribute || self.text(token) == "using" {
+                continue;
+            }
+            let after = match tokens.get(index + 1) {
+                Some(next) if next.group == Group::Parenthesis && next.mate != NO_TOKEN => {
+                    next.mate + 1
+                }
+                _ => index + 1,
+            };
+            let Some(next) = tokens.get(after).filter(|next| !next.newline_before) else {
+                continue;
+            };
+            let follows_directly = after == index + 1;
+            let is_word = follows_directly
+                && !Vocabulary::current().is_reserved(self.text(next))
+                && matches!(next.role, Role::Reference | Role::Declaration);
+            let is_block = matches!(next.group, Group::Block | Group::Object);
+            if !is_word && !is_block {
+                continue;
+            }
+            let word = self.text(token);
+            let message = match Self::renamed(word) {
+                Some(replacement) => format!(
+                    "'{word}' is now '{replacement}'. Run 'nsc upgrade' to update files written for NullScript 2."
+                ),
+                None => format!("'{word}' is not a keyword, so '{}' cannot follow it.", self.text(next)),
+            };
+            self.problems.push(Problem::new(
+                token.start,
+                token.end,
+                "unknown-keyword",
+                message,
+            ));
+        }
+    }
+
+    fn renamed(word: &str) -> Option<&'static str> {
+        Vocabulary::legacy()
+            .syntax(word)
+            .and_then(|javascript| Vocabulary::current().for_syntax(javascript))
     }
 }
