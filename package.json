@@ -1,7 +1,7 @@
 {
   "name": "nullscript",
   "version": "3.0.0",
-  "description": "NullScript: JavaScript with attitude - a fun parody language that compiles to JavaScript",
+  "description": "JavaScript's closest cousin: a parody language with a fast, real compiler",
   "bin": {
     "nsc": "npm/nsc.js",
     "nullscript": "npm/nullscript.js"
