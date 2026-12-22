@@ -1,9 +1,10 @@
 use super::{heading, require_file};
 use crate::cli::args::CompleteArgs;
 use crate::cli::Outcome;
-use crate::compiler::{check, Diagnostic};
+use crate::compiler::Diagnostic;
 use crate::editor::{complete, CompletionItem, CompletionKind};
 use crate::errors::NullScriptError;
+use crate::validation::validate;
 use colored::Colorize;
 use std::fs;
 use std::process::ExitCode;
@@ -22,7 +23,7 @@ pub fn run(args: CompleteArgs) -> Outcome {
     })?;
     let before_cursor = text_before_cursor(&content, &args)?;
     let completions = complete(&before_cursor);
-    let diagnostics = check(&content);
+    let diagnostics = validate(&content);
     match args.format.as_str() {
         "json" => {
             let result = serde_json::json!({

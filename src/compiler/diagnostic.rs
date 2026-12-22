@@ -1,13 +1,22 @@
 use serde::Serialize;
 use std::fmt;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
+    pub severity: Severity,
     pub line: usize,
     pub column: usize,
     pub length: usize,
     pub code: &'static str,
     pub message: String,
+    pub help: String,
 }
 
 impl fmt::Display for Diagnostic {
@@ -32,6 +41,25 @@ impl Problem {
             code,
             message: message.into(),
         }
+    }
+}
+
+fn help_for(code: &str) -> &'static str {
+    match code {
+        "javascript-keyword" => "Run 'nsc convert' to translate a whole JavaScript file.",
+        "typescript-syntax" => "Remove it. NullScript has no types.",
+        "unsupported-decorator" => "Call the function yourself instead.",
+        "misplaced-static" => "Remove it, or move the function into a class.",
+        "unclosed-bracket" => "Add the closing bracket.",
+        "mismatched-bracket" => "Close the inner bracket first.",
+        "unexpected-bracket" => "Remove it, or add the opening one.",
+        "unterminated-string" => "Add the quote. For text on several lines, use backticks.",
+        "unterminated-template" => "Add the backtick.",
+        "unterminated-comment" => "Add '*/'.",
+        "unterminated-regex" => "Add '/'.",
+        "unclosed-element" => "Add the closing tag.",
+        "unexpected-character" => "Remove it. It often comes from copied text.",
+        _ => "",
     }
 }
 
@@ -68,6 +96,8 @@ impl<'a> LineIndex<'a> {
         problems
             .into_iter()
             .map(|problem| Diagnostic {
+                severity: Severity::Error,
+                help: help_for(problem.code).to_string(),
                 line: self.line(problem.start) + 1,
                 column: self.utf16_column(problem.start) + 1,
                 length: self.source[problem.start..problem.end]

@@ -35,6 +35,10 @@ pub struct Statement {
     pub offset: usize,
 }
 
+fn utf16_length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
 pub struct Emitted {
     pub code: String,
     pub statements: Vec<Statement>,
@@ -88,6 +92,7 @@ pub fn apply<'a>(
                     generated_column: generated.column,
                     source_line: original.line,
                     source_column: original.column,
+                    source_length: utf16_length(source_text),
                 });
                 generated.advance(&text);
             }

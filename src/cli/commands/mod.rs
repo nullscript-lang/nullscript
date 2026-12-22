@@ -2,6 +2,7 @@ pub mod analytics;
 pub mod analyze;
 pub mod analyze_clean;
 pub mod build;
+pub mod check;
 pub mod complete;
 pub mod config;
 pub mod convert;

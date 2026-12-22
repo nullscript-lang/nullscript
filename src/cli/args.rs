@@ -12,6 +12,7 @@ use std::path::PathBuf;
 📦 BUILD & RUN:
   nsc build src/                    # Transpile all .ns files in src/ to JavaScript
   nsc build                         # Build using nsconfig.json
+  nsc check src/                    # Find mistakes without writing files
   nsc run hello.ns                  # Run a NullScript file directly
   nsc convert app.js                # Convert JavaScript to NullScript
   nsc upgrade src/                  # Update NullScript 2 files to the current keywords
@@ -50,6 +51,8 @@ pub struct Cli {
 pub enum Commands {
     #[command(about = "Transpile NullScript files to JavaScript")]
     Build(BuildArgs),
+    #[command(about = "Find mistakes without writing files")]
+    Check(CheckArgs),
     #[command(about = "Run a NullScript file")]
     Run(RunArgs),
     #[command(about = "Show keywords and their JavaScript equivalents")]
@@ -98,6 +101,18 @@ pub struct BuildArgs {
         help = "Write a source map next to every output file"
     )]
     pub source_map: bool,
+}
+
+#[derive(Args)]
+pub struct CheckArgs {
+    #[arg(help = "File or directory to check (defaults to rootDir from nsconfig.json)")]
+    pub path: Option<PathBuf>,
+
+    #[arg(long = "strict", help = "Fail when there are warnings")]
+    pub strict: bool,
+
+    #[arg(long = "format", value_enum, default_value_t = DataFormat::Text, help = "Output format")]
+    pub format: DataFormat,
 }
 
 #[derive(Args)]

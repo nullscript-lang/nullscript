@@ -330,3 +330,45 @@ fn upgrade_changes_nothing_when_any_file_conflicts() {
     assert!(workspace.fail(&["upgrade", "."]).contains("b.ns:1:7"));
     assert_eq!(workspace.read("a.ns"), "fixed a = 1;");
 }
+
+#[test]
+fn check_reports_errors_across_files() {
+    let workspace = Workspace::new();
+    workspace.write("lib.ns", "exporting constant formatName = 1;");
+    workspace.write(
+        "main.ns",
+        "importing { formatNam } from \"./lib.ns\";\nimporting \"./libb.ns\";\nterminal.log(formatNam);",
+    );
+    let output = workspace.nsc(&["check", ".", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+    let problems = &report[0]["problems"];
+    assert_eq!(problems[0]["code"], "missing-export");
+    assert_eq!(problems[0]["help"], "Did you mean 'formatName'?");
+    assert_eq!(problems[1]["code"], "missing-file");
+    assert_eq!(problems[1]["help"], "Did you mean 'lib.ns'?");
+}
+
+#[test]
+fn check_fails_on_warnings_only_when_strict() {
+    let workspace = Workspace::new();
+    workspace.write("a.ns", "terminal.log(mising);");
+    assert!(workspace.nsc(&["check", "a.ns"]).status.success());
+    assert!(!workspace
+        .nsc(&["check", "a.ns", "--strict"])
+        .status
+        .success());
+}
+
+#[test]
+fn run_stops_before_a_known_mistake() {
+    let workspace = Workspace::new();
+    workspace.write(
+        "a.ns",
+        "terminal.log(\"started\");\nconstant a = 1;\na = 2;",
+    );
+    let output = workspace.nsc(&["run", "a.ns"]);
+    assert!(!output.status.success());
+    assert!(stdout(&output).is_empty());
+    assert!(stderr(&output).contains("because it is a constant"));
+}

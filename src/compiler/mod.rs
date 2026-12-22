@@ -9,7 +9,7 @@ mod token;
 mod upgrade;
 
 pub use convert::convert;
-pub use diagnostic::Diagnostic;
+pub use diagnostic::{Diagnostic, Severity};
 pub use emit::Statement;
 pub use layout::indent;
 pub use source_map::{inline as inline_source_map, render as render_source_map, Segment};
@@ -65,11 +65,59 @@ fn compile_dialect(
     rewrite_specifier: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Compiled, Vec<Diagnostic>> {
     let (tokens, is_module) = analyze(source, dialect)?;
+    Ok(emit(
+        source,
+        dialect,
+        &tokens,
+        is_module,
+        tracks_positions,
+        rewrite_specifier,
+    ))
+}
+
+pub fn compile_with_problems(source: &str) -> (Compiled, Vec<Diagnostic>) {
+    let dialect = Dialect::NullScript;
+    match analyze(source, dialect) {
+        Ok((tokens, is_module)) => {
+            let compiled = emit(
+                source,
+                dialect,
+                &tokens,
+                is_module,
+                true,
+                &javascript_specifier,
+            );
+            (compiled, Vec::new())
+        }
+        Err(diagnostics) => {
+            let (mut tokens, _) = read(source, dialect);
+            let is_module = scope::resolve(source, &mut tokens, dialect).is_module;
+            let compiled = emit(
+                source,
+                dialect,
+                &tokens,
+                is_module,
+                true,
+                &javascript_specifier,
+            );
+            (compiled, diagnostics)
+        }
+    }
+}
+
+fn emit(
+    source: &str,
+    dialect: Dialect,
+    tokens: &[Token],
+    is_module: bool,
+    tracks_positions: bool,
+    rewrite_specifier: &dyn Fn(&str) -> Option<String>,
+) -> Compiled {
     let emitted = JavaScriptEmitter {
         dialect,
         tracks_positions,
         source,
-        tokens: &tokens,
+        tokens,
         rewrite_specifier,
     }
     .emit();
@@ -82,14 +130,14 @@ fn compile_dialect(
         .iter()
         .filter(|token| is_decision(source, token))
         .count();
-    Ok(Compiled {
+    Compiled {
         code: emitted.code,
         segments: emitted.segments,
         is_module,
         imports,
         statements: emitted.statements,
         decision_points,
-    })
+    }
 }
 
 fn is_decision(source: &str, token: &Token) -> bool {

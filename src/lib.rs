@@ -1,5 +1,6 @@
 pub mod compiler;
 pub mod language;
+pub mod validation;
 
 #[cfg(feature = "cli")]
 pub mod cli;

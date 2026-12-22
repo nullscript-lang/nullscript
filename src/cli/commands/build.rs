@@ -1,8 +1,10 @@
 use super::load_config;
 use crate::cli::args::BuildArgs;
 use crate::cli::Outcome;
-use crate::errors::NullScriptError;
-use crate::project::{compile_files, find_sources, is_included, is_nullscript, write_outputs};
+use crate::errors::{render_problems, NullScriptError};
+use crate::project::{
+    compile_files, find_sources, is_included, is_nullscript, write_outputs, Build,
+};
 use colored::Colorize;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -29,7 +31,10 @@ pub fn run(args: BuildArgs) -> Outcome {
         );
         return Ok(ExitCode::SUCCESS);
     }
-    let outputs = compile_files(&sources, &path, &out_dir, args.source_map)?;
+    let Build { outputs, warnings } = compile_files(&sources, &path, &out_dir, args.source_map)?;
+    for file in &warnings {
+        eprintln!("{}", render_problems(file));
+    }
     write_outputs(&outputs)?;
     let mut stdout = BufWriter::new(io::stdout().lock());
     for output in &outputs {
@@ -54,7 +59,7 @@ pub fn run(args: BuildArgs) -> Outcome {
     Ok(ExitCode::SUCCESS)
 }
 
-fn collect_sources(path: &Path, excluded: &[String]) -> Result<Vec<PathBuf>, NullScriptError> {
+pub fn collect_sources(path: &Path, excluded: &[String]) -> Result<Vec<PathBuf>, NullScriptError> {
     if path.is_dir() {
         return find_sources(path, excluded);
     }

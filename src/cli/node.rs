@@ -1,6 +1,7 @@
-use crate::compiler::{compile_with, inline_source_map, Compiled};
+use crate::compiler::{compile_with, inline_source_map};
 use crate::errors::{NullScriptError, SourceProblems};
-use crate::project::read_source;
+use crate::project::{inspect, read_source, Checked};
+use crate::validation::analyze;
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -19,12 +20,6 @@ impl Drop for Program {
             let _ = fs::remove_file(file);
         }
     }
-}
-
-struct Unit {
-    path: PathBuf,
-    source: String,
-    compiled: Compiled,
 }
 
 impl Program {
@@ -77,8 +72,8 @@ fn local_import(importer: &Path, specifier: &str) -> Option<PathBuf> {
         .then(|| importer.parent().unwrap_or(Path::new("")).join(specifier))
 }
 
-fn compile_graph(entry: &Path) -> Result<Vec<Unit>, NullScriptError> {
-    let mut units: Vec<Unit> = Vec::new();
+fn compile_graph(entry: &Path) -> Result<Vec<Checked>, NullScriptError> {
+    let mut units: Vec<Checked> = Vec::new();
     let mut problems = Vec::new();
     let mut pending = vec![entry.to_path_buf()];
     let mut visited = Vec::new();
@@ -95,12 +90,15 @@ fn compile_graph(entry: &Path) -> Result<Vec<Unit>, NullScriptError> {
                     compiled
                         .imports
                         .iter()
-                        .filter_map(|specifier| local_import(&path, specifier)),
+                        .filter_map(|specifier| local_import(&path, specifier))
+                        .filter(|import| import.is_file()),
                 );
-                units.push(Unit {
+                let analysis = analyze(&compiled.code, compiled.is_module);
+                units.push(Checked {
                     path,
                     source,
                     compiled,
+                    analysis,
                 });
             }
             Err(diagnostics) => problems.push(SourceProblems {
@@ -110,6 +108,11 @@ fn compile_graph(entry: &Path) -> Result<Vec<Unit>, NullScriptError> {
             }),
         }
     }
+    problems.extend(
+        inspect(&mut units)
+            .into_iter()
+            .filter(SourceProblems::has_errors),
+    );
     if problems.is_empty() {
         Ok(units)
     } else {
@@ -124,7 +127,7 @@ fn unique_suffix() -> String {
     format!("{}-{nanoseconds:x}", std::process::id())
 }
 
-fn temporary_path(unit: &Unit, suffix: &str) -> PathBuf {
+fn temporary_path(unit: &Checked, suffix: &str) -> PathBuf {
     let stem = unit.path.file_stem().unwrap_or_default().to_string_lossy();
     let extension = if unit.compiled.is_module {
         "mjs"
@@ -144,7 +147,7 @@ fn create_exclusively(path: &Path) -> Result<File, NullScriptError> {
 }
 
 fn render(
-    unit: &Unit,
+    unit: &Checked,
     target: &Path,
     targets: &HashMap<PathBuf, PathBuf>,
     breakpoint: Option<usize>,
