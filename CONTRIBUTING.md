@@ -23,7 +23,7 @@ We welcome various types of contributions:
    git clone https://github.com/nullscript-lang/nullscript.git
    cd nullscript
    ```
-3. **Install [Rust](https://rustup.rs) 1.82 or higher and [Node.js](https://nodejs.org) 22 or higher**
+3. **Install [Rust](https://rustup.rs) 1.98 or higher and [Node.js](https://nodejs.org) 22 or higher**
 4. **Build the project**:
    ```bash
    npm run build
@@ -88,6 +88,8 @@ When requesting features, please include:
 | `src/compiler/scope.rs` | Finds shadowed names and reports misuse |
 | `src/compiler/emit.rs` | Writes JavaScript and source map positions |
 | `src/compiler/convert.rs` | Converts JavaScript to NullScript |
+| `src/validation/messages.rs` | Turns syntax errors into plain NullScript wording |
+| `src/validation/rules.rs` | Finds likely mistakes in correct syntax |
 | `src/project` | Finds files and builds projects |
 | `src/cli/commands` | One file per `nsc` command |
 | `npm` | The Node.js launcher that starts the right binary |

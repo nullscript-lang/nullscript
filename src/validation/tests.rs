@@ -191,3 +191,12 @@ fn speaks_nullscript() {
         }
     }
 }
+
+#[test]
+fn keeps_different_problems_at_the_same_place() {
+    assert_eq!(
+        codes("incase (totl == 1) {}"),
+        ["loose-comparison", "unknown-name"]
+    );
+    assert_eq!(codes("exporting { zed };"), ["invalid-syntax"]);
+}
