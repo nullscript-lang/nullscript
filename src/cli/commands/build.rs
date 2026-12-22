@@ -2,8 +2,9 @@ use super::load_config;
 use crate::cli::args::BuildArgs;
 use crate::cli::Outcome;
 use crate::errors::NullScriptError;
-use crate::project::{compile_files, find_sources, is_included, is_nullscript, write_output};
+use crate::project::{compile_files, find_sources, is_included, is_nullscript, write_outputs};
 use colored::Colorize;
+use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -29,14 +30,18 @@ pub fn run(args: BuildArgs) -> Outcome {
         return Ok(ExitCode::SUCCESS);
     }
     let outputs = compile_files(&sources, &path, &out_dir, args.source_map)?;
+    write_outputs(&outputs)?;
+    let mut stdout = BufWriter::new(io::stdout().lock());
     for output in &outputs {
-        write_output(output)?;
-        println!(
+        writeln!(
+            stdout,
             "   {} → {}",
             output.source.display(),
             output.target.display()
-        );
+        )?;
     }
+    stdout.flush()?;
+    drop(stdout);
     println!(
         "{}",
         format!(

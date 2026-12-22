@@ -126,12 +126,71 @@ impl Upcoming {
     }
 }
 
-const PUNCTUATORS: &[&str] = &[
-    ">>>=", "...", "===", "!==", "**=", "<<=", ">>=", ">>>", "&&=", "||=", "??=", "=>", "==", "!=",
-    "<=", ">=", "&&", "||", "??", "?.", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
-    "<<", ">>", "**", "{", "}", "(", ")", "[", "]", ";", ",", "<", ">", "+", "-", "*", "/", "%",
-    "&", "|", "^", "!", "~", "?", ":", "=", ".", "@",
-];
+fn punctuator_at(bytes: &[u8]) -> Option<&'static str> {
+    let at = |index: usize| bytes.get(index).copied().unwrap_or(0);
+    let text = match (at(0), at(1), at(2)) {
+        (b'(', _, _) => "(",
+        (b')', _, _) => ")",
+        (b'.', b'.', b'.') => "...",
+        (b'.', _, _) => ".",
+        (b',', _, _) => ",",
+        (b';', _, _) => ";",
+        (b'{', _, _) => "{",
+        (b'}', _, _) => "}",
+        (b'[', _, _) => "[",
+        (b']', _, _) => "]",
+        (b':', _, _) => ":",
+        (b'=', b'=', b'=') => "===",
+        (b'=', b'=', _) => "==",
+        (b'=', b'>', _) => "=>",
+        (b'=', _, _) => "=",
+        (b'!', b'=', b'=') => "!==",
+        (b'!', b'=', _) => "!=",
+        (b'!', _, _) => "!",
+        (b'+', b'+', _) => "++",
+        (b'+', b'=', _) => "+=",
+        (b'+', _, _) => "+",
+        (b'-', b'-', _) => "--",
+        (b'-', b'=', _) => "-=",
+        (b'-', _, _) => "-",
+        (b'*', b'*', b'=') => "**=",
+        (b'*', b'*', _) => "**",
+        (b'*', b'=', _) => "*=",
+        (b'*', _, _) => "*",
+        (b'/', b'=', _) => "/=",
+        (b'/', _, _) => "/",
+        (b'%', b'=', _) => "%=",
+        (b'%', _, _) => "%",
+        (b'&', b'&', b'=') => "&&=",
+        (b'&', b'&', _) => "&&",
+        (b'&', b'=', _) => "&=",
+        (b'&', _, _) => "&",
+        (b'|', b'|', b'=') => "||=",
+        (b'|', b'|', _) => "||",
+        (b'|', b'=', _) => "|=",
+        (b'|', _, _) => "|",
+        (b'^', b'=', _) => "^=",
+        (b'^', _, _) => "^",
+        (b'<', b'<', b'=') => "<<=",
+        (b'<', b'<', _) => "<<",
+        (b'<', b'=', _) => "<=",
+        (b'<', _, _) => "<",
+        (b'>', b'>', b'>') if at(3) == b'=' => ">>>=",
+        (b'>', b'>', b'>') => ">>>",
+        (b'>', b'>', b'=') => ">>=",
+        (b'>', b'>', _) => ">>",
+        (b'>', b'=', _) => ">=",
+        (b'>', _, _) => ">",
+        (b'?', b'?', b'=') => "??=",
+        (b'?', b'?', _) => "??",
+        (b'?', b'.', next) if !next.is_ascii_digit() => "?.",
+        (b'?', _, _) => "?",
+        (b'~', _, _) => "~",
+        (b'@', _, _) => "@",
+        _ => return None,
+    };
+    Some(text)
+}
 
 const TYPESCRIPT_DECLARATIONS: &[&str] = &[
     "interface",
@@ -188,7 +247,7 @@ pub fn read(source: &str, dialect: Dialect) -> (Vec<Token>, Vec<Problem>) {
         bytes: source.as_bytes(),
         position: 0,
         dialect,
-        tokens: Vec::with_capacity(source.len() / 4),
+        tokens: Vec::with_capacity(source.len() / 5),
         frames: vec![Frame::new(NO_TOKEN, Group::None, false)],
         ends_expression: false,
         starts_statement: true,
@@ -863,13 +922,8 @@ impl<'a> Reader<'a> {
     }
 
     fn read_punctuator(&mut self) -> bool {
-        let rest = &self.source[self.position..];
-        let found = PUNCTUATORS
-            .iter()
-            .copied()
-            .find(|text| rest.starts_with(text));
-        let Some(mut text) = found else {
-            let character = rest.chars().next().unwrap_or(' ');
+        let Some(text) = punctuator_at(&self.bytes[self.position..]) else {
+            let character = self.source[self.position..].chars().next().unwrap_or(' ');
             self.problem(
                 self.position,
                 self.position + character.len_utf8(),
@@ -878,14 +932,6 @@ impl<'a> Reader<'a> {
             );
             return false;
         };
-        if text == "?."
-            && self
-                .bytes
-                .get(self.position + 2)
-                .is_some_and(u8::is_ascii_digit)
-        {
-            text = "?";
-        }
         match text {
             "(" | "[" | "{" => {
                 self.open_bracket(text);

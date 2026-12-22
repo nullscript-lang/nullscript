@@ -6,7 +6,7 @@ use super::{check, compile_dialect, usage};
 use crate::language::keywords::{javascript_keyword, Vocabulary};
 
 pub fn upgrade(source: &str) -> Result<String, Vec<Diagnostic>> {
-    let javascript = compile_dialect(source, Dialect::Legacy, &|_| None)?;
+    let javascript = compile_dialect(source, Dialect::Legacy, true, &|_| None)?;
     convert(&javascript.code).map_err(|diagnostics| {
         diagnostics
             .into_iter()

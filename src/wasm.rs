@@ -1,4 +1,4 @@
-use crate::compiler::compile;
+use crate::compiler::compile_without_positions;
 use std::alloc::{alloc, dealloc, Layout};
 
 fn layout(length: usize) -> Layout {
@@ -20,7 +20,7 @@ pub unsafe extern "C" fn release(pointer: *mut u8, length: usize) {
 #[no_mangle]
 pub unsafe extern "C" fn compile_source(pointer: *const u8, length: usize) -> u64 {
     let source = String::from_utf8_lossy(std::slice::from_raw_parts(pointer, length));
-    let result = match compile(&source) {
+    let result = match compile_without_positions(&source) {
         Ok(compiled) => serde_json::json!({ "code": compiled.code, "diagnostics": [] }),
         Err(diagnostics) => serde_json::json!({ "code": null, "diagnostics": diagnostics }),
     }

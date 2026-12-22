@@ -31,31 +31,43 @@ pub struct Compiled {
     pub decision_points: usize,
 }
 
+fn javascript_specifier(specifier: &str) -> Option<String> {
+    let is_relative = specifier.starts_with("./") || specifier.starts_with("../");
+    is_relative
+        .then(|| specifier.strip_suffix(".ns"))
+        .flatten()
+        .map(|stem| format!("{stem}.js"))
+}
+
 pub fn compile(source: &str) -> Result<Compiled, Vec<Diagnostic>> {
-    compile_with(source, &|specifier| {
-        let is_relative = specifier.starts_with("./") || specifier.starts_with("../");
-        is_relative
-            .then(|| specifier.strip_suffix(".ns"))
-            .flatten()
-            .map(|stem| format!("{stem}.js"))
-    })
+    compile_with(source, &javascript_specifier)
+}
+
+pub fn compile_without_positions(source: &str) -> Result<Compiled, Vec<Diagnostic>> {
+    compile_dialect(source, Dialect::NullScript, false, &javascript_specifier)
+}
+
+fn compile_code(source: &str) -> Result<Compiled, Vec<Diagnostic>> {
+    compile_dialect(source, Dialect::NullScript, false, &|_| None)
 }
 
 pub fn compile_with(
     source: &str,
     rewrite_specifier: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Compiled, Vec<Diagnostic>> {
-    compile_dialect(source, Dialect::NullScript, rewrite_specifier)
+    compile_dialect(source, Dialect::NullScript, true, rewrite_specifier)
 }
 
 fn compile_dialect(
     source: &str,
     dialect: Dialect,
+    tracks_positions: bool,
     rewrite_specifier: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Compiled, Vec<Diagnostic>> {
     let (tokens, is_module) = analyze(source, dialect)?;
     let emitted = JavaScriptEmitter {
         dialect,
+        tracks_positions,
         source,
         tokens: &tokens,
         rewrite_specifier,

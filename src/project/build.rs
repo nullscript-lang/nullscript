@@ -1,8 +1,11 @@
 use super::files::read_source;
-use crate::compiler::{compile, render_source_map, Compiled};
+use crate::compiler::{compile, compile_without_positions, render_source_map, Compiled};
 use crate::errors::{NullScriptError, SourceProblems};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 pub struct Output {
     pub source: PathBuf,
@@ -20,8 +23,20 @@ pub fn output_path(source: &Path, root: &Path, out_dir: &Path) -> PathBuf {
 }
 
 pub fn compile_file(path: &Path) -> Result<(String, Compiled), NullScriptError> {
+    compile_source(path, false)
+}
+
+fn compile_source(
+    path: &Path,
+    tracks_positions: bool,
+) -> Result<(String, Compiled), NullScriptError> {
     let source = read_source(path)?;
-    match compile(&source) {
+    let result = if tracks_positions {
+        compile(&source)
+    } else {
+        compile_without_positions(&source)
+    };
+    match result {
         Ok(compiled) => Ok((source, compiled)),
         Err(diagnostics) => Err(NullScriptError::Syntax(vec![SourceProblems {
             path: path.to_path_buf(),
@@ -37,20 +52,17 @@ pub fn compile_files(
     out_dir: &Path,
     source_maps: bool,
 ) -> Result<Vec<Output>, NullScriptError> {
+    let results = in_parallel(sources, |source| {
+        compile_source(source, source_maps).map(|(text, compiled)| {
+            let target = output_path(source, root, out_dir);
+            with_source_map(source, target, &text, compiled, source_maps)
+        })
+    });
     let mut outputs = Vec::with_capacity(sources.len());
     let mut problems = Vec::new();
-    for source in sources {
-        match compile_file(source) {
-            Ok((text, compiled)) => {
-                let target = output_path(source, root, out_dir);
-                outputs.push(with_source_map(
-                    source,
-                    target,
-                    &text,
-                    compiled,
-                    source_maps,
-                ));
-            }
+    for result in results {
+        match result {
+            Ok(output) => outputs.push(output),
             Err(NullScriptError::Syntax(files)) => problems.extend(files),
             Err(error) => return Err(error),
         }
@@ -60,6 +72,50 @@ pub fn compile_files(
     } else {
         Err(NullScriptError::Syntax(problems))
     }
+}
+
+pub fn write_outputs(outputs: &[Output]) -> Result<(), NullScriptError> {
+    let directories: BTreeSet<&Path> = outputs
+        .iter()
+        .filter_map(|output| output.target.parent())
+        .collect();
+    for directory in directories {
+        fs::create_dir_all(directory)
+            .map_err(|error| NullScriptError::writing(directory, error))?;
+    }
+    in_parallel(outputs, write_output).into_iter().collect()
+}
+
+fn in_parallel<Item: Sync, Value: Send>(
+    items: &[Item],
+    work: impl Fn(&Item) -> Value + Sync,
+) -> Vec<Value> {
+    const MINIMUM_PER_THREAD: usize = 8;
+    let available = thread::available_parallelism().map_or(1, usize::from);
+    let threads = available.min(items.len().div_ceil(MINIMUM_PER_THREAD));
+    if threads <= 1 {
+        return items.iter().map(work).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let take_items = || {
+        let mut finished = Vec::new();
+        loop {
+            let index = next.fetch_add(1, Ordering::Relaxed);
+            let Some(item) = items.get(index) else {
+                return finished;
+            };
+            finished.push((index, work(item)));
+        }
+    };
+    let mut results: Vec<(usize, Value)> = thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(take_items)).collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("a build worker panicked"))
+            .collect()
+    });
+    results.sort_unstable_by_key(|(index, _)| *index);
+    results.into_iter().map(|(_, value)| value).collect()
 }
 
 fn with_source_map(
@@ -110,13 +166,10 @@ fn relative_path(from: &Path, to: &Path) -> String {
     ascents.chain(descents).collect::<Vec<_>>().join("/")
 }
 
-pub fn write_output(output: &Output) -> Result<(), NullScriptError> {
+fn write_output(output: &Output) -> Result<(), NullScriptError> {
     let write = |path: &Path, content: &str| {
         fs::write(path, content).map_err(|error| NullScriptError::writing(path, error))
     };
-    if let Some(parent) = output.target.parent() {
-        fs::create_dir_all(parent).map_err(|error| NullScriptError::writing(parent, error))?;
-    }
     write(&output.target, &output.code)?;
     if let Some(source_map) = &output.source_map {
         write(&source_map_path(&output.target), source_map)?;

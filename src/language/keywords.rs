@@ -1,6 +1,6 @@
+use super::hashing::WordMap;
 use super::legacy::LEGACY_KEYWORDS;
 use serde::Serialize;
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -281,10 +281,31 @@ static JAVASCRIPT_KEYWORDS: &[&str] = &[
     "yield",
 ];
 
+struct Initials([u32; 16]);
+
+impl Initials {
+    fn of(words: impl Iterator<Item = &'static str>) -> Self {
+        let mut initials = [0; 16];
+        for word in words {
+            initials[word.len()] |= Self::bit(word);
+        }
+        Self(initials)
+    }
+
+    fn bit(word: &str) -> u32 {
+        1 << (word.as_bytes()[0] & 31)
+    }
+
+    fn may_contain(&self, word: &str) -> bool {
+        (1..16).contains(&word.len()) && self.0[word.len()] & Self::bit(word) != 0
+    }
+}
+
 pub struct Vocabulary {
-    by_nullscript: HashMap<&'static str, &'static Keyword>,
-    syntax_by_javascript: HashMap<&'static str, &'static Keyword>,
-    globals_by_javascript: HashMap<&'static str, &'static Keyword>,
+    initials: Initials,
+    by_nullscript: WordMap<&'static str, &'static Keyword>,
+    syntax_by_javascript: WordMap<&'static str, &'static Keyword>,
+    globals_by_javascript: WordMap<&'static str, &'static Keyword>,
 }
 
 impl Vocabulary {
@@ -297,6 +318,7 @@ impl Vocabulary {
                 .collect()
         };
         Self {
+            initials: Initials::of(keywords.iter().map(|entry| entry.nullscript)),
             by_nullscript: keywords
                 .iter()
                 .map(|entry| (entry.nullscript, entry))
@@ -319,6 +341,9 @@ impl Vocabulary {
     }
 
     pub fn find(&self, word: &str) -> Option<&'static Keyword> {
+        if !self.initials.may_contain(word) {
+            return None;
+        }
         self.by_nullscript.get(word).copied()
     }
 
@@ -365,6 +390,11 @@ impl Vocabulary {
 }
 
 pub fn javascript_keyword(word: &str) -> Option<&'static str> {
+    static INITIALS: OnceLock<Initials> = OnceLock::new();
+    let initials = INITIALS.get_or_init(|| Initials::of(JAVASCRIPT_KEYWORDS.iter().copied()));
+    if !initials.may_contain(word) {
+        return None;
+    }
     JAVASCRIPT_KEYWORDS
         .binary_search(&word)
         .ok()
