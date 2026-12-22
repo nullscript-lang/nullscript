@@ -72,7 +72,7 @@ fn local_import(importer: &Path, specifier: &str) -> Option<PathBuf> {
         .then(|| importer.parent().unwrap_or(Path::new("")).join(specifier))
 }
 
-fn compile_graph(entry: &Path) -> Result<Vec<Checked>, NullScriptError> {
+pub fn compile_graph(entry: &Path) -> Result<Vec<Checked>, NullScriptError> {
     let mut units: Vec<Checked> = Vec::new();
     let mut problems = Vec::new();
     let mut pending = vec![entry.to_path_buf()];
@@ -120,7 +120,7 @@ fn compile_graph(entry: &Path) -> Result<Vec<Checked>, NullScriptError> {
     }
 }
 
-fn unique_suffix() -> String {
+pub fn unique_suffix() -> String {
     let nanoseconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
@@ -220,9 +220,9 @@ fn breakpoint_offset(
 pub fn spawn(command: &mut Command) -> Result<Child, NullScriptError> {
     command.spawn().map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
-            NullScriptError::message("Node.js was not found. Install it from https://nodejs.org and make sure 'node' is on your PATH.")
+            NullScriptError::message("This needs Node.js. Install it from https://nodejs.org and make sure 'node' is on your PATH.")
         } else {
-            NullScriptError::message(format!("Cannot start Node.js: {error}"))
+            NullScriptError::message(format!("Cannot start the program: {error}"))
         }
     })
 }

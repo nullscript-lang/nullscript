@@ -92,7 +92,7 @@ pub fn run(args: InitArgs) -> Outcome {
         "nsc run src/main.ns".yellow()
     );
     println!("  {}                # build to dist/", "nsc build".yellow());
-    println!("  {}                 # run the tests", "npm test".yellow());
+    println!("  {}                 # run the tests", "nsc test".yellow());
     Ok(ExitCode::SUCCESS)
 }
 
@@ -155,7 +155,7 @@ fn package_file(name: &str) -> Result<String, NullScriptError> {
             "build": "nsc build",
             "dev": "nsc dev src",
             "start": "nsc run src/main.ns",
-            "test": "nsc build src --outDir dist/test/src && nsc build tests --outDir dist/test/tests && node --test dist/test/tests/*.test.js"
+            "test": "nsc test"
         },
         "license": "MIT"
     });

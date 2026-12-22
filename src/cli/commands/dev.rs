@@ -1,6 +1,7 @@
 use super::{heading, load_config, require_directory};
 use crate::cli::args::DevArgs;
 use crate::cli::node::spawn;
+use crate::cli::runtime::Runtime;
 use crate::cli::Outcome;
 use crate::errors::{render_problems, NullScriptError};
 use crate::project::{compile_files, find_sources, is_nullscript, output_path, write_outputs};
@@ -9,7 +10,7 @@ use notify::{Event, RecursiveMode, Watcher};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::Child;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
@@ -134,7 +135,7 @@ impl Session {
         }
         let target = output_path(source, &self.root, &self.out_dir);
         println!("🚀 Running: {}", target.display());
-        match spawn(Command::new("node").arg(&target)) {
+        match Runtime::choose(None).and_then(|runtime| spawn(runtime.command().arg(&target))) {
             Ok(child) => self.running = Some(child),
             Err(error) => eprintln!("{}", error.render()),
         }
