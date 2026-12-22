@@ -1,3 +1,5 @@
+<div align="center">
+
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="public/wordmark-dark.png">
@@ -5,7 +7,16 @@
   </picture>
 </h1>
 
-JavaScript's closest cousin. A parody language you can already read, with a fast, real compiler written in Rust.
+**JavaScript's closest cousin.**<br>
+A parody language you can already read, with a fast, real compiler written in Rust.
+
+[![npm](https://img.shields.io/npm/v/nullscript?color=f2c71f&labelColor=1f1a00)](https://www.npmjs.com/package/nullscript)
+[![CI](https://img.shields.io/github/actions/workflow/status/nullscript-lang/nullscript/ci.yml?branch=main&label=tests&labelColor=1f1a00)](https://github.com/nullscript-lang/nullscript/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-f2c71f?labelColor=1f1a00)](LICENSE)
+
+[Documentation](https://nullscript.js.org) · [Playground](https://nullscript.js.org/playground) · [Keywords](https://nullscript.js.org/reference/keywords) · [VS Code extension](https://marketplace.visualstudio.com/items?itemName=nullscript-lang.nullscript-intelligence)
+
+</div>
 
 ```js
 asyncly func loadUser(id) {
@@ -19,46 +30,48 @@ asyncly func loadUser(id) {
 }
 ```
 
-Each keyword contains the JavaScript word it replaces, or its beginning: `constant` is `const`, `asyncly` is `async`, `func` is `function`. Built-in names such as `Map` and `fetch` do not change.
+Most keywords contain the JavaScript word they replace, or its beginning: `constant` is `const`, `asyncly` is `async`, `func` is `function`. Built-in names such as `Map` and `fetch` do not change.
 
-[Documentation](https://nullscript.js.org) · [Playground](https://nullscript.js.org/playground) · [Keywords](https://nullscript.js.org/reference/keywords)
+## Quick start
 
-## Install
+You need [Node.js](https://nodejs.org) 18 or higher on macOS, Linux, or Windows.
 
 ```bash
 npm install -g nullscript
+nsc init my-app
+cd my-app
+nsc run src/main.ns
 ```
 
-You need Node.js 18 or higher. macOS, Linux, and Windows are supported.
+To look around first, open the [playground](https://nullscript.js.org/playground). It runs in your browser.
 
-## Use
+## Why it is fun to use
 
-```bash
-nsc init my-app       # Create a project
-nsc run src/main.ns   # Run a file
-nsc check src/        # Find mistakes
-nsc build src/        # Compile to dist/
-nsc test              # Run the tests
-nsc dev src/          # Rebuild on every change
-nsc convert app.js    # Turn JavaScript into NullScript
-nsc upgrade src/      # Update NullScript 2 files
-```
+| | |
+| --- | --- |
+| **Reads like JavaScript** | If you know JavaScript, you know NullScript. Every npm package and built-in works |
+| **Errors in plain words** | More than 20 checks tell you what is wrong and what to write instead |
+| **Fast** | Checks 26 MB of code in 0.18 seconds |
+| **Clean output** | Plain JavaScript with the same line numbers and no runtime library |
+| **Easy way in and out** | `nsc convert` turns JavaScript into NullScript. `nsc build` turns it back |
+| **A real editor** | Types, documentation, completion, and live errors in VS Code |
 
-The output is plain JavaScript with the same line numbers and no runtime library. Strings, comments, and property names are never changed.
+<img src="public/editor.png" alt="VS Code showing a NullScript error: You cannot change 'limit', because it is a constant. If it should change, declare it with 'let' on line 3." width="800">
 
-## Friendly errors
+## Commands
 
-Every file is checked against the full JavaScript grammar and more than 20 rules for common mistakes:
+| Command | What it does |
+| --- | --- |
+| `nsc init my-app` | Create a project |
+| `nsc run src/main.ns` | Run a file |
+| `nsc check src/` | Find mistakes without writing files |
+| `nsc test` | Run the tests |
+| `nsc dev src/` | Rebuild on every change |
+| `nsc build src/` | Compile to `dist/` |
+| `nsc convert app.js` | Turn JavaScript into NullScript |
+| `nsc upgrade src/` | Update NullScript 2 files |
 
-```
-❌ You cannot change 'limit', because it is a constant.
-   src/main.ns:3:1 (constant-changed)
-   3 │ limit = 4;
-     │ ^^^^^
-   Try: If it should change, declare it with 'let' on line 1.
-```
-
-The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=nullscript-lang.nullscript-intelligence) shows them while you type and explains every element on hover.
+The [command line guide](https://nullscript.js.org/cli/usage) lists every option.
 
 ## Speed
 
@@ -69,11 +82,13 @@ The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=null
 | Check and compile all of them | 0.28 s |
 | Check one small file | 3 ms |
 
-Measured on an 8-core Apple silicon Mac with published npm packages converted to NullScript. Installing through npm adds the start-up time of Node.js, about 70 ms, to every command. `cargo install --git https://github.com/nullscript-lang/nullscript` avoids it.
+Measured on an 8-core Apple silicon Mac with published npm packages converted to NullScript. Starting `nsc` through npm adds about 70 ms to each command.
 
-`nsc run` uses [Bun](https://bun.com) when version 1.5 or newer is installed, and Node.js otherwise. A small program starts in about 15 ms with Bun and 75 ms with Node.js, not counting the npm launcher.
+Your program runs at the speed of JavaScript, because that is what it becomes. `nsc run` uses [Bun](https://bun.com) when version 1.5 or newer is installed, which starts small programs about 60 ms sooner than Node.js.
 
-Your program runs at the speed of JavaScript, because that is what it becomes.
+## Coming from version 2
+
+Version 3 has new keywords. `nsc upgrade src/` rewrites your files. See the [upgrade guide](https://nullscript.js.org/guide/upgrade).
 
 ## Contribute
 

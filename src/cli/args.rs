@@ -6,7 +6,7 @@ use std::path::PathBuf;
 #[command(
     name = "nsc",
     version = None,
-    about = "NullScript transpiler - JavaScript with attitude",
+    about = "NullScript, JavaScript's closest cousin: a parody language with a fast, real compiler",
     long_about = None,
     after_help = "Command Groups:
 
