@@ -1,17 +1,20 @@
 {
   "name": "nullscript",
-  "version": "2.0.3",
-  "description": "NullScript: JavaScript with attitude - a fun parody language that compiles to JavaScript",
+  "version": "3.0.0",
+  "description": "JavaScript's closest cousin: a parody language with a fast, real compiler",
   "bin": {
-    "nsc": "target/release/nsc",
-    "nullscript": "target/release/nsc"
+    "nsc": "npm/nsc.js",
+    "nullscript": "npm/nullscript.js"
   },
   "scripts": {
-    "start": "./target/release/nsc",
-    "build": "source $HOME/.cargo/env && cargo build --release",
-    "prepublishOnly": "npm run build",
-    "version:check": "./scripts/version.sh",
-    "version:update": "./scripts/npm-version.sh"
+    "start": "node npm/nsc.js",
+    "build": "cargo build --release --locked && node npm/stage.js",
+    "build:wasm": "cargo rustc --lib --profile wasm --locked --no-default-features --target wasm32-unknown-unknown --crate-type cdylib",
+    "test": "cargo test --locked",
+    "lint": "cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings",
+    "prepublishOnly": "node npm/verify.js",
+    "version:check": "chmod +x ./scripts/version.sh && ./scripts/version.sh",
+    "version:update": "chmod +x ./scripts/npm-version.sh && ./scripts/npm-version.sh"
   },
   "keywords": [
     "javascript",
@@ -23,12 +26,18 @@
   "author": "NullScript Language Team",
   "license": "MIT",
   "files": [
-    "target/release/nsc"
+    "binaries",
+    "npm/launch.js",
+    "npm/nsc.js",
+    "npm/nullscript.js",
+    "npm/platforms.js"
   ],
   "repository": {
     "type": "git",
     "url": "https://github.com/nullscript-lang/nullscript.git"
   },
   "homepage": "https://nullscript.js.org",
-  "dependencies": {}
+  "engines": {
+    "node": ">=18"
+  }
 }

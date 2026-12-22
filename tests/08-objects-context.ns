@@ -2,57 +2,57 @@
 // This file demonstrates object creation and context handling in NullScript
 
 // Object creation
-run createObject() {
-    let obj = fresh thing();
-    let date = fresh clock();
-    let arr = fresh list();
-    let map = fresh dict();
-    let set = fresh unique();
+func createObject() {
+    let obj = anew Object();
+    let date = anew Date();
+    let arr = anew Array();
+    let map = anew Map();
+    let set = anew Set();
 
-    speak.say("Objects created:", obj, date, arr, map, set);
+    terminal.log("Objects created:", obj, date, arr, map, set);
 }
 
 // Class definition
-model User {
-    fixed name;
-    fixed email;
+classdef User {
+    name;
+    email;
 
-    run __init__(name, email) {
-        self.name = name;
-        self.email = email;
+    construct(name, email) {
+        thisone.name = name;
+        thisone.email = email;
     }
 
-    run getName() {
-        return self.name;
+    getName() {
+        return thisone.name;
     }
 
-    run getEmail() {
-        return self.email;
+    getEmail() {
+        return thisone.email;
     }
 
-    run updateEmail(newEmail) {
-        self.email = newEmail;
+    updateEmail(newEmail) {
+        thisone.email = newEmail;
     }
 }
 
 // Class with inheritance
-model AdminUser inherits User {
-    fixed permissions;
+classdef AdminUser extending User {
+    permissions;
 
-    run __init__(name, email, permissions) {
-        parent.__init__(name, email);
-        self.permissions = permissions;
+    construct(name, email, permissions) {
+        superior(name, email);
+        thisone.permissions = permissions;
     }
 
-    run hasPermission(permission) {
-        return self.permissions.includes(permission);
+    hasPermission(permission) {
+        return thisone.permissions.includes(permission);
     }
 
-    run forever getAdminInfo() {
+    statically getAdminInfo() {
         return {
-            name: self.name,
-            email: self.email,
-            permissions: self.permissions,
+            name: thisone.name,
+            email: thisone.email,
+            permissions: thisone.permissions,
             type: "admin"
         };
     }
@@ -60,35 +60,35 @@ model AdminUser inherits User {
 
 // Object methods
 let calculator = {
-    add: run(a, b) {
+    add: func(a, b) {
         return a + b;
     },
 
-    subtract: run(a, b) {
+    subtract: func(a, b) {
         return a - b;
     },
 
-    multiply: run(a, b) {
+    multiply: func(a, b) {
         return a * b;
     },
 
-    divide: run(a, b) {
-        whatever (b is 0) {
-            trigger fresh fail("Division by zero");
+    divide: func(a, b) {
+        incase (b equals 0) {
+            throwout anew Error("Division by zero");
         }
         return a / b;
     }
 };
 
 // Context and this binding
-run demonstrateContext() {
+func demonstrateContext() {
     let user = {
         name: "John",
-        greet: run() {
-            speak.say(`Hello, ${self.name}!`);
+        greet: func() {
+            terminal.log(`Hello, ${thisone.name}!`);
         },
         greetArrow: () => {
-            speak.say(`Hello, ${self.name}!`);
+            terminal.log(`Hello, ${thisone.name}!`);
         }
     };
 
@@ -97,7 +97,7 @@ run demonstrateContext() {
 }
 
 // Object property manipulation
-run manipulateObject() {
+func manipulateObject() {
     let obj = {
         name: "Original",
         value: 42
@@ -107,18 +107,18 @@ run manipulateObject() {
     obj.newProperty = "added";
 
     // Remove property
-    remove obj.value;
+    deleting obj.value;
 
     // Check property existence
-    whatever ("name" inside obj) {
-        speak.say("Name property exists");
+    incase ("name" within obj) {
+        terminal.log("Name property exists");
     }
 
     // Object iteration
-    since (let key part Object.keys(obj)) {
-        speak.say(`${key}: ${obj[key]}`);
+    foreach (let key outof Object.keys(obj)) {
+        terminal.log(`${key}: ${obj[key]}`);
     }
 }
 
 // Export classes and functions
-share { User, AdminUser, calculator, demonstrateContext, manipulateObject };
+exporting { User, AdminUser, calculator, demonstrateContext, manipulateObject };

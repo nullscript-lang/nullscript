@@ -23,10 +23,7 @@ We welcome various types of contributions:
    git clone https://github.com/nullscript-lang/nullscript.git
    cd nullscript
    ```
-3. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+3. **Install [Rust](https://rustup.rs) 1.98 or higher and [Node.js](https://nodejs.org) 22 or higher**
 4. **Build the project**:
    ```bash
    npm run build
@@ -41,8 +38,8 @@ We welcome various types of contributions:
 2. **Make your changes**
 3. **Test your changes**:
    ```bash
-   npm run test:examples
-   npm run test:run
+   npm test
+   npm run lint
    ```
 4. **Commit your changes**:
    ```bash
@@ -76,13 +73,27 @@ When requesting features, please include:
 
 ## 📝 Code Style
 
-### TypeScript/JavaScript
+### Rust
 
-- Use TypeScript for all new code
-- Follow the existing code style
-- Add proper type annotations
-- Include JSDoc comments for public APIs
-- Use meaningful variable and function names
+- Format with `cargo fmt` and keep `cargo clippy` free of warnings
+- Prefer clear names and small functions over comments
+- Return errors with `NullScriptError`; do not call `std::process::exit` outside `main`
+
+### Project Structure
+
+| Path | Purpose |
+| --- | --- |
+| `src/language/keywords.rs` | The keyword table, the single source of truth |
+| `src/compiler/reader.rs` | Splits source into tokens and gives each one a role |
+| `src/compiler/scope.rs` | Finds shadowed names and reports misuse |
+| `src/compiler/emit.rs` | Writes JavaScript and source map positions |
+| `src/compiler/convert.rs` | Converts JavaScript to NullScript |
+| `src/validation/messages.rs` | Turns syntax errors into plain NullScript wording |
+| `src/validation/rules.rs` | Finds likely mistakes in correct syntax |
+| `src/project` | Finds files and builds projects |
+| `src/cli/runtime.rs` | Runs programs with Bun or Node.js |
+| `src/cli/commands` | One file per `nsc` command |
+| `npm` | The Node.js launcher that starts the right binary |
 
 ### Commit Messages
 
@@ -118,53 +129,45 @@ Types:
 ### Running Tests
 
 ```bash
-# Test example transpilation
-npm run test:examples
-
-# Run example programs
-npm run test:run
-
-# Build the project
-npm run build
+npm test
 ```
 
 ### Adding Tests
 
-When adding new features or fixing bugs:
+- **Language changes**: add a case to `compiles!` or `rejects!` in `src/compiler/tests.rs`
+- **Command changes**: add a test to `tests/cli.rs`
+- **Sample programs**: add a `.ns` file to `tests/`; every sample must compile to valid JavaScript
 
-1. **Create test examples** in the `examples/` directory
-2. **Test transpilation** with `npm run test:examples`
-3. **Test execution** with `npm run test:run`
-4. **Test edge cases** and error conditions
+### Changing Keywords
+
+1. Edit `src/language/keywords.rs`
+2. Run `npm run build` and `nsc keywords --format json` to update `test/fixtures/keywords.json` in the VS Code extension
+3. Run `npm run update:compiler` in the documentation project to update the playground
 
 ## 📚 Documentation
 
 ### Documentation Standards
 
 - **README.md**: Main project documentation
-- **Examples**: Clear, well-commented example programs
-- **Code comments**: Explain complex logic
-- **API documentation**: Document public APIs
+- **Website**: Guides and references live in the documentation repository
 
 ### Adding Documentation
 
 - Update README.md for new features
-- Add examples to the `examples/` directory
-- Include usage examples in code comments
-- Update language reference if adding new keywords
+- Update the language reference if adding new keywords
 
 ## 🎯 Project Goals
 
 ### NullScript Philosophy
 
 - **Fun but functional**: Playful syntax that actually works
-- **TypeScript compatibility**: 100% compatible with TypeScript
+- **Predictable output**: Only keywords change; everything else is left alone
 - **Educational**: Help people understand transpilers
 - **Production ready**: Actually usable in real projects
 
 ### Guidelines for Contributions
 
-- **Maintain compatibility**: Don't break TypeScript compatibility
+- **Maintain compatibility**: Don't change what existing programs mean
 - **Keep it fun**: New keywords should be playful but clear
 - **Document everything**: New features need documentation
 - **Test thoroughly**: Ensure everything works correctly
