@@ -103,7 +103,10 @@ pub fn locate(findings: &[Finding], compiled: &Compiled) -> Vec<Diagnostic> {
 
 fn arrange(diagnostics: &mut Vec<Diagnostic>) {
     diagnostics.sort_by_key(|diagnostic| (diagnostic.line, diagnostic.column, diagnostic.severity));
-    diagnostics.dedup_by_key(|diagnostic| (diagnostic.line, diagnostic.column));
+    diagnostics.dedup_by(|next, previous| {
+        (next.line, next.column) == (previous.line, previous.column)
+            && (next.code == previous.code || previous.severity == Severity::Error)
+    });
 }
 
 pub fn inspect(source: &str) -> (Compiled, Vec<Diagnostic>) {

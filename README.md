@@ -33,6 +33,7 @@ You need Node.js 18 or higher. macOS, Linux, and Windows are supported.
 ```bash
 nsc init my-app       # Create a project
 nsc run src/main.ns   # Run a file
+nsc check src/        # Find mistakes
 nsc build src/        # Compile to dist/
 nsc dev src/          # Rebuild on every change
 nsc convert app.js    # Turn JavaScript into NullScript
@@ -41,13 +42,28 @@ nsc upgrade src/      # Update NullScript 2 files
 
 The output is plain JavaScript with the same line numbers and no runtime library. Strings, comments, and property names are never changed.
 
+## Friendly errors
+
+Every file is checked against the full JavaScript grammar and more than 20 rules for common mistakes:
+
+```
+❌ You cannot change 'limit', because it is a constant.
+   src/main.ns:3:1 (constant-changed)
+   3 │ limit = 4;
+     │ ^^^^^
+   Try: If it should change, declare it with 'let' on line 1.
+```
+
+The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=nullscript-lang.nullscript-intelligence) shows them while you type and explains every element on hover.
+
 ## Speed
 
 | Task | Time |
 | --- | --- |
-| Compile 2,684 files (26 MB) | 0.14 s |
-| Compile on one core | 92 MB per second |
-| Extra start-up time of `nsc run` over `node` | 3 ms |
+| Check 2,684 files (26 MB) | 0.18 s |
+| Check the same code as JavaScript with ESLint's recommended rules | 8.2 s |
+| Check and compile all of them | 0.28 s |
+| Check one small file | 3 ms |
 
 Measured on an 8-core Apple silicon Mac with published npm packages converted to NullScript. Installing through npm adds the start-up time of Node.js, about 70 ms, to every command. `cargo install --git https://github.com/nullscript-lang/nullscript` avoids it.
 
