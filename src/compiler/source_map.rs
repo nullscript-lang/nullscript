@@ -8,6 +8,7 @@ pub struct Segment {
     pub generated_column: usize,
     pub source_line: usize,
     pub source_column: usize,
+    pub source_length: usize,
 }
 
 #[derive(Serialize)]
@@ -48,6 +49,7 @@ fn encode_mappings(segments: &[Segment]) -> String {
         generated_column: 0,
         source_line: 0,
         source_column: 0,
+        source_length: 0,
     };
     let mut is_first_in_line = true;
     for segment in segments {
@@ -126,6 +128,7 @@ mod tests {
             generated_column,
             source_line,
             source_column,
+            source_length: 0,
         };
         let segments = [
             segment(0, 0, 0, 0),

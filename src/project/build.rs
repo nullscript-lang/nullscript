@@ -1,6 +1,8 @@
 use super::files::read_source;
+use super::imports::check_imports;
 use crate::compiler::{compile, compile_without_positions, render_source_map, Compiled};
 use crate::errors::{NullScriptError, SourceProblems};
+use crate::validation::{analyze, locate, validate, Analysis};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,14 +24,18 @@ pub fn output_path(source: &Path, root: &Path, out_dir: &Path) -> PathBuf {
     out_dir.join(relative).with_extension("js")
 }
 
-pub fn compile_file(path: &Path) -> Result<(String, Compiled), NullScriptError> {
+pub struct Checked {
+    pub path: PathBuf,
+    pub source: String,
+    pub compiled: Compiled,
+    pub analysis: Analysis,
+}
+
+pub fn compile_file(path: &Path) -> Result<Checked, NullScriptError> {
     compile_source(path, false)
 }
 
-fn compile_source(
-    path: &Path,
-    tracks_positions: bool,
-) -> Result<(String, Compiled), NullScriptError> {
+fn compile_source(path: &Path, tracks_positions: bool) -> Result<Checked, NullScriptError> {
     let source = read_source(path)?;
     let result = if tracks_positions {
         compile(&source)
@@ -37,13 +43,66 @@ fn compile_source(
         compile_without_positions(&source)
     };
     match result {
-        Ok(compiled) => Ok((source, compiled)),
-        Err(diagnostics) => Err(NullScriptError::Syntax(vec![SourceProblems {
+        Ok(compiled) => {
+            let analysis = analyze(&compiled.code, compiled.is_module);
+            Ok(Checked {
+                path: path.to_path_buf(),
+                source,
+                compiled,
+                analysis,
+            })
+        }
+        Err(_) => Err(NullScriptError::Syntax(vec![SourceProblems {
             path: path.to_path_buf(),
+            diagnostics: validate(&source),
             source,
-            diagnostics,
         }])),
     }
+}
+
+pub fn check_files(
+    sources: &[PathBuf],
+) -> Result<(Vec<Checked>, Vec<SourceProblems>), NullScriptError> {
+    collect_checked(in_parallel(sources, |source| compile_file(source)))
+}
+
+fn collect_checked(
+    results: Vec<Result<Checked, NullScriptError>>,
+) -> Result<(Vec<Checked>, Vec<SourceProblems>), NullScriptError> {
+    let mut checked = Vec::with_capacity(results.len());
+    let mut problems = Vec::new();
+    for result in results {
+        match result {
+            Ok(file) => checked.push(file),
+            Err(NullScriptError::Syntax(files)) => problems.extend(files),
+            Err(error) => return Err(error),
+        }
+    }
+    problems.extend(inspect(&mut checked));
+    problems.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok((checked, problems))
+}
+
+pub fn inspect(files: &mut [Checked]) -> Vec<SourceProblems> {
+    check_imports(files);
+    files.iter().filter_map(problems_in).collect()
+}
+
+fn problems_in(file: &Checked) -> Option<SourceProblems> {
+    if file.analysis.findings.is_empty() {
+        return None;
+    }
+    let positioned = compile(&file.source).ok()?;
+    Some(SourceProblems {
+        path: file.path.clone(),
+        source: file.source.clone(),
+        diagnostics: locate(&file.analysis.findings, &positioned),
+    })
+}
+
+pub struct Build {
+    pub outputs: Vec<Output>,
+    pub warnings: Vec<SourceProblems>,
 }
 
 pub fn compile_files(
@@ -51,27 +110,23 @@ pub fn compile_files(
     root: &Path,
     out_dir: &Path,
     source_maps: bool,
-) -> Result<Vec<Output>, NullScriptError> {
-    let results = in_parallel(sources, |source| {
-        compile_source(source, source_maps).map(|(text, compiled)| {
-            let target = output_path(source, root, out_dir);
-            with_source_map(source, target, &text, compiled, source_maps)
+) -> Result<Build, NullScriptError> {
+    let results = in_parallel(sources, |source| compile_source(source, source_maps));
+    let (checked, problems) = collect_checked(results)?;
+    if problems.iter().any(SourceProblems::has_errors) {
+        return Err(NullScriptError::Syntax(problems));
+    }
+    let outputs = checked
+        .into_iter()
+        .map(|file| {
+            let target = output_path(&file.path, root, out_dir);
+            with_source_map(&file.path, target, &file.source, file.compiled, source_maps)
         })
-    });
-    let mut outputs = Vec::with_capacity(sources.len());
-    let mut problems = Vec::new();
-    for result in results {
-        match result {
-            Ok(output) => outputs.push(output),
-            Err(NullScriptError::Syntax(files)) => problems.extend(files),
-            Err(error) => return Err(error),
-        }
-    }
-    if problems.is_empty() {
-        Ok(outputs)
-    } else {
-        Err(NullScriptError::Syntax(problems))
-    }
+        .collect();
+    Ok(Build {
+        outputs,
+        warnings: problems,
+    })
 }
 
 pub fn write_outputs(outputs: &[Output]) -> Result<(), NullScriptError> {

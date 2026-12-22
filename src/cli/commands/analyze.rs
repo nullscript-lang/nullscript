@@ -37,10 +37,10 @@ pub fn run(args: AnalyzeArgs) -> Outcome {
     for path in &sources {
         let start = Instant::now();
         match compile_file(path) {
-            Ok((source, compiled)) => {
+            Ok(file) => {
                 let elapsed = start.elapsed();
                 let relative = path.strip_prefix(&args.path).unwrap_or(path);
-                recorder.record(relative, &source, compiled, elapsed);
+                recorder.record(relative, &file.source, file.compiled, elapsed);
             }
             Err(NullScriptError::Syntax(files)) => problems.extend(files),
             Err(error) => return Err(error),

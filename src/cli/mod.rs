@@ -28,6 +28,7 @@ pub fn run() -> ExitCode {
 fn execute(command: Commands) -> Outcome {
     match command {
         Commands::Build(args) => commands::build::run(args),
+        Commands::Check(args) => commands::check::run(args),
         Commands::Run(args) => commands::run::run(args),
         Commands::Keywords(args) => commands::keywords::run(args),
         Commands::System(_) => commands::system::run(),

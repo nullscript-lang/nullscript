@@ -1,4 +1,4 @@
-use crate::compiler::Diagnostic;
+use crate::compiler::{Diagnostic, Severity};
 use colored::Colorize;
 use std::path::PathBuf;
 use thiserror::Error;
@@ -8,6 +8,19 @@ pub struct SourceProblems {
     pub path: PathBuf,
     pub source: String,
     pub diagnostics: Vec<Diagnostic>,
+}
+
+impl SourceProblems {
+    pub fn count(&self, severity: Severity) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity == severity)
+            .count()
+    }
+
+    pub fn has_errors(&self) -> bool {
+        self.count(Severity::Error) > 0
+    }
 }
 
 #[derive(Error, Debug)]
@@ -60,8 +73,16 @@ fn summarize(files: &[SourceProblems]) -> String {
     format!("{count} syntax error(s) in {} file(s)", files.len())
 }
 
-fn render_problems(file: &SourceProblems) -> String {
+pub fn render_problems(file: &SourceProblems) -> String {
     let lines: Vec<&str> = file.source.lines().collect();
+    let digits = file
+        .diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.line)
+        .max()
+        .unwrap_or(1)
+        .to_string()
+        .len();
     file.diagnostics
         .iter()
         .map(|diagnostic| {
@@ -72,18 +93,27 @@ fn render_problems(file: &SourceProblems) -> String {
                 diagnostic.column
             );
             let line = lines.get(diagnostic.line - 1).copied().unwrap_or_default();
+            let (icon, message) = match diagnostic.severity {
+                Severity::Error => ("❌", diagnostic.message.red().bold()),
+                Severity::Warning => ("⚠️ ", diagnostic.message.yellow().bold()),
+            };
+            let help = if diagnostic.help.is_empty() {
+                String::new()
+            } else {
+                format!("   {} {}\n", "Try:".green(), diagnostic.help)
+            };
             format!(
-                "❌ {} {}\n{}",
+                "{icon} {message}\n   {} {}\n{}{help}",
                 location.cyan(),
-                diagnostic.message.red(),
-                excerpt(line, diagnostic)
+                format!("({})", diagnostic.code).bright_black(),
+                excerpt(line, diagnostic, digits)
             )
         })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-fn excerpt(line: &str, diagnostic: &Diagnostic) -> String {
+fn excerpt(line: &str, diagnostic: &Diagnostic, digits: usize) -> String {
     const CONTEXT: usize = 60;
     let characters: Vec<char> = line.chars().collect();
     let column = (diagnostic.column - 1).min(characters.len());
@@ -100,10 +130,15 @@ fn excerpt(line: &str, diagnostic: &Diagnostic) -> String {
         })
         .collect();
     let width = diagnostic.length.clamp(1, (end - column).max(1));
+    let marker = "^".repeat(width);
+    let marker = match diagnostic.severity {
+        Severity::Error => marker.red(),
+        Severity::Warning => marker.yellow(),
+    };
     format!(
-        "   {}\n   {}{}",
-        shown,
+        "   {} {shown}\n   {} {}{marker}\n",
+        format!("{:>digits$} │", diagnostic.line).bright_black(),
+        format!("{:digits$} │", "").bright_black(),
         " ".repeat(column - start),
-        "^".repeat(width).red()
     )
 }

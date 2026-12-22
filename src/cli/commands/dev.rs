@@ -2,7 +2,7 @@ use super::{heading, load_config, require_directory};
 use crate::cli::args::DevArgs;
 use crate::cli::node::spawn;
 use crate::cli::Outcome;
-use crate::errors::NullScriptError;
+use crate::errors::{render_problems, NullScriptError};
 use crate::project::{compile_files, find_sources, is_nullscript, output_path, write_outputs};
 use colored::Colorize;
 use notify::{Event, RecursiveMode, Watcher};
@@ -102,10 +102,13 @@ impl Session {
     fn build(&self, source: &Path) -> bool {
         let sources = [source.to_path_buf()];
         let result = compile_files(&sources, &self.root, &self.out_dir, false)
-            .and_then(|outputs| write_outputs(&outputs));
+            .and_then(|build| write_outputs(&build.outputs).map(|()| build.warnings));
         let relative = source.strip_prefix(&self.root).unwrap_or(source);
         match result {
-            Ok(()) => {
+            Ok(warnings) => {
+                for file in &warnings {
+                    eprintln!("{}", render_problems(file));
+                }
                 let target = output_path(source, &self.root, &self.out_dir);
                 println!("✅ {} → {}", relative.display(), target.display());
                 true
