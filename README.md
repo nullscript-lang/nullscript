@@ -1,6 +1,9 @@
-<img src="public/logo.png" alt="" width="72" height="72">
-
-# NullScript
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/wordmark-dark.png">
+    <img src="public/wordmark-light.png" alt="NullScript" width="300" height="64">
+  </picture>
+</h1>
 
 JavaScript's closest cousin. A parody language you can already read, with a fast, real compiler written in Rust.
 
