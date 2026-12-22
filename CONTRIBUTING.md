@@ -92,7 +92,6 @@ When requesting features, please include:
 | `src/validation/rules.rs` | Finds likely mistakes in correct syntax |
 | `src/project` | Finds files and builds projects |
 | `src/cli/runtime.rs` | Runs programs with Bun or Node.js |
-| `src/cli/install` | Installs, updates, and removes `nsc` and Bun. Change the version and checksums in `bun.rs` together |
 | `src/cli/commands` | One file per `nsc` command |
 | `npm` | The Node.js launcher that starts the right binary |
 

@@ -6,13 +6,6 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let mut arguments = env::args_os();
     let program = arguments.next().unwrap_or_default();
-    let name = env::current_exe()
-        .ok()
-        .and_then(|path| Some(path.file_stem()?.to_string_lossy().into_owned()))
-        .unwrap_or_default();
-    if name.starts_with("nullscript-setup") && env::args_os().len() == 1 {
-        return nullscript::cli::install();
-    }
     let is_nullscript_command = Path::new(&program).file_stem() == Some(OsStr::new("nullscript"));
     if !is_nullscript_command {
         return nullscript::cli::run();

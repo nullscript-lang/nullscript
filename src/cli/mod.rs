@@ -1,6 +1,5 @@
 mod args;
 mod commands;
-mod install;
 mod node;
 mod runtime;
 
@@ -27,13 +26,6 @@ pub fn run() -> ExitCode {
     })
 }
 
-pub fn install() -> ExitCode {
-    commands::setup::run_as_installer().unwrap_or_else(|error| {
-        eprintln!("{}", error.render());
-        ExitCode::FAILURE
-    })
-}
-
 fn execute(command: Commands) -> Outcome {
     match command {
         Commands::Build(args) => commands::build::run(args),
@@ -53,10 +45,5 @@ fn execute(command: Commands) -> Outcome {
         Commands::Convert(args) => commands::convert::run(args),
         Commands::Upgrade(args) => commands::upgrade::run(args),
         Commands::Analytics(args) => commands::analytics::run(args),
-        Commands::Add(args) => commands::packages::run("add", &args.names),
-        Commands::Remove(args) => commands::packages::run("remove", &args.names),
-        Commands::Install => commands::packages::run("install", &[]),
-        Commands::Setup(args) => commands::setup::run(args),
-        Commands::Manage(args) => commands::setup::manage(args.command),
     }
 }
