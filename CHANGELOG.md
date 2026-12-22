@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.0.0] - 2026-12-22
 
-### Breaking
+### Upgrade notes
 
 - **New keywords.** Every keyword now resembles the JavaScript word it replaces: `func`, `constant`, `incase`, `orelse`, `foreach`, `whilst`, `trythis`, `catchit`, `classdef`, `thisone`, `asyncly`, `awaiting`, and so on. Run `nsc keywords` for the full list and `nsc upgrade` to update your files.
 - Built-in names keep their JavaScript spelling: `Array`, `Map`, `Date`, `Math`, `setTimeout`, `fetch`. The one exception is `terminal`, which stands for `console`. Its methods keep their names, as in `terminal.log`.
