@@ -85,13 +85,17 @@ fn collect_checked(
 
 pub fn inspect(files: &mut [Checked]) -> Vec<SourceProblems> {
     check_imports(files);
-    files.iter().filter_map(problems_in).collect()
+    let found: Vec<&Checked> = files
+        .iter()
+        .filter(|file| !file.analysis.findings.is_empty())
+        .collect();
+    in_parallel(&found, |file| problems_in(file))
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 fn problems_in(file: &Checked) -> Option<SourceProblems> {
-    if file.analysis.findings.is_empty() {
-        return None;
-    }
     let positioned = compile(&file.source).ok()?;
     Some(SourceProblems {
         path: file.path.clone(),
