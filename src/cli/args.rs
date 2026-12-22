@@ -35,12 +35,6 @@ use std::path::PathBuf;
   nsc analytics .                   # Show project analytics
   nsc info src/ --detailed          # Show detailed file information
 
-📥 PACKAGES & INSTALLATION:
-  nsc add chalk                     # Add a package
-  nsc setup                         # Install nsc and a fast runtime
-  nsc self update                   # Install the newest version
-  nsc self uninstall                # Remove NullScript
-
 🎛️ UTILITIES:
   nsc keywords                      # Show all available keywords
   nsc system --info                 # Show system information
@@ -91,16 +85,6 @@ pub enum Commands {
     Upgrade(UpgradeArgs),
     #[command(about = "Show project statistics")]
     Analytics(AnalyticsArgs),
-    #[command(about = "Add packages to the project")]
-    Add(PackageArgs),
-    #[command(about = "Remove packages from the project")]
-    Remove(PackageArgs),
-    #[command(about = "Install the packages listed in package.json")]
-    Install,
-    #[command(about = "Install NullScript and a fast runtime for your user account")]
-    Setup(SetupArgs),
-    #[command(name = "self", about = "Update or remove NullScript itself")]
-    Manage(ManageArgs),
 }
 
 #[derive(Args)]
@@ -110,35 +94,6 @@ pub struct TestArgs {
 
     #[arg(long = "runtime", value_enum, help = "What runs the tests")]
     pub runtime: Option<RuntimeChoice>,
-}
-
-#[derive(Args)]
-pub struct PackageArgs {
-    #[arg(required = true, help = "Package names, such as chalk or chalk@5")]
-    pub names: Vec<String>,
-}
-
-#[derive(Args)]
-pub struct SetupArgs {
-    #[arg(long = "no-runtime", help = "Do not install Bun")]
-    pub no_runtime: bool,
-
-    #[arg(long = "no-path", help = "Do not change your PATH")]
-    pub no_path: bool,
-}
-
-#[derive(Args)]
-pub struct ManageArgs {
-    #[command(subcommand)]
-    pub command: SelfCommand,
-}
-
-#[derive(Subcommand)]
-pub enum SelfCommand {
-    #[command(about = "Install the newest version")]
-    Update,
-    #[command(about = "Remove NullScript and its runtime")]
-    Uninstall,
 }
 
 #[derive(Args)]

@@ -1,4 +1,3 @@
-use super::install::{bun, version_of, Home};
 use super::node::{execute, Program};
 use crate::errors::NullScriptError;
 use crate::project::Checked;
@@ -21,9 +20,11 @@ pub enum Runtime {
     Node,
 }
 
-const MISSING: &str = "Nothing is installed that can run your program.\n\nRun 'nsc setup' to install a fast runtime, or install Node.js from https://nodejs.org.";
+const MINIMUM_BUN: &str = "1.5.0";
 
-pub fn find_program(name: &str) -> Option<PathBuf> {
+const MISSING: &str = "Nothing is installed that can run your program.\n\nInstall Node.js from https://nodejs.org or Bun from https://bun.com.";
+
+fn find_program(name: &str) -> Option<PathBuf> {
     let file = if cfg!(windows) {
         format!("{name}.exe")
     } else {
@@ -42,17 +43,20 @@ fn is_supported(version: &str) -> bool {
             .map(|part| part.parse().unwrap_or(0))
             .collect()
     };
-    numbers(version) >= numbers(bun::VERSION)
+    numbers(version) >= numbers(MINIMUM_BUN)
+}
+
+pub fn version_of(program: &Path) -> Option<String> {
+    let output = Command::new(program).arg("--version").output().ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
 fn find_bun() -> Option<PathBuf> {
-    Home::find()
-        .map(|home| home.bun())
-        .filter(|managed| managed.is_file())
-        .or_else(|| {
-            find_program("bun")
-                .filter(|program| version_of(program).is_some_and(|version| is_supported(&version)))
-        })
+    find_program("bun")
+        .filter(|program| version_of(program).is_some_and(|version| is_supported(&version)))
 }
 
 impl Runtime {
@@ -65,8 +69,7 @@ impl Runtime {
             RuntimeChoice::Node => Ok(Self::Node),
             RuntimeChoice::Bun => find_bun().map(Self::Bun).ok_or_else(|| {
                 NullScriptError::message(format!(
-                    "Bun {} or newer was not found. Run 'nsc setup' to install it.",
-                    bun::VERSION
+                    "Bun {MINIMUM_BUN} or newer was not found. Install it from https://bun.com."
                 ))
             }),
             RuntimeChoice::Auto => match find_bun() {

@@ -48,8 +48,7 @@ impl Workspace {
             .args(arguments)
             .current_dir(&self.root)
             .env("NO_COLOR", "1")
-            .env("NULLSCRIPT_RUNTIME", "node")
-            .env("NULLSCRIPT_HOME", self.root.join("nullscript-home"));
+            .env("NULLSCRIPT_RUNTIME", "node");
         command
     }
 

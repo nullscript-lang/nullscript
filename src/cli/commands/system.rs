@@ -1,6 +1,5 @@
 use super::heading;
-use crate::cli::install::version_of;
-use crate::cli::runtime::Runtime;
+use crate::cli::runtime::{version_of, Runtime};
 use crate::cli::Outcome;
 use colored::Colorize;
 use std::process::{Command, ExitCode};
@@ -19,7 +18,7 @@ pub fn run() -> Outcome {
             program.display()
         ),
         Ok(Runtime::Node) => "✅ Node.js".to_string(),
-        Err(_) => "❌ None. Run 'nsc setup' to install one".to_string(),
+        Err(_) => "❌ None. Install Node.js or Bun".to_string(),
     };
     println!("Programs run with: {runtime}");
     println!(
